@@ -149,8 +149,8 @@
   <div class="layer-head"><h3>6 · External APIs and payment provider</h3></div>
   <div class="boxes">
     <div class="box"><b>goQR (api.qrserver.com)</b><span class="small muted">QR image of each certificate's verify URL. Keyless; cached on disk and in memory; if it fails, the same QR is drawn on our server with segno.</span><br><span class="tag live">Live</span></div>
-    <div class="box"><b>Brevo transactional email</b><span class="small muted">Sends the PDF as an attachment. Turned on by <code>EMAIL_API_KEY</code> + <code>EMAIL_SENDER</code>.</span><br><span class="tag inactive">Inactive</span> <span class="tag sim">Simulated outbox until then</span></div>
-    <div class="box"><b>HitPay payment requests (sandbox)</b><span class="small muted">Hosted checkout for seminar fees. Turned on by <code>HITPAY_API_KEY</code>; only the sandbox API is ever called; webhook verified by <code>Hitpay-Signature</code> HMAC, then re-checked with HitPay.</span><br><span class="tag inactive">Inactive</span></div>
+    <div class="box"><b>Brevo transactional email</b><span class="small muted">Sends the PDF as an attachment. Turned on by <code>EMAIL_API_KEY</code> + <code>EMAIL_SENDER</code>.</span><br><span class="tag live">Live</span> <span class="tag sim">Simulated outbox when no key is set (local dev)</span></div>
+    <div class="box"><b>HitPay payment requests (sandbox)</b><span class="small muted">Hosted checkout for seminar fees. Turned on by <code>HITPAY_API_KEY</code>; only the sandbox API is ever called; webhook verified by <code>Hitpay-Signature</code> HMAC, then re-checked with HitPay.</span><br><span class="tag live">Live (sandbox)</span></div>
   </div>
 </div>
 
@@ -236,7 +236,7 @@ flowchart LR
   <thead><tr><th>Status</th><th>Meaning in this system</th></tr></thead>
   <tbody>
     <tr><td><span class="tag live">Live</span></td><td>Built, tested and running on the deployed URL.</td></tr>
-    <tr><td><span class="tag inactive">Inactive</span></td><td>Code and tests exist; switched on by adding a key in Render's environment (Brevo, HitPay).</td></tr>
+    <tr><td><span class="tag inactive">Inactive</span></td><td>Set up but switched off. On the live site Brevo and HitPay are both switched on; on a fresh local copy without keys they start Inactive.</td></tr>
     <tr><td><span class="tag sim">Simulated</span></td><td>Email delivery writes to a server outbox when Brevo is off. Addresses on <code>.invalid</code> domains fail on purpose to demonstrate the resend list.</td></tr>
     <tr><td><span class="tag planned">Planned</span></td><td>Logo and signature image upload on templates; revoking a certificate with a reason shown on the verify page; a hosted PostgreSQL database so data survives Render restarts; background queue for very large email batches.</td></tr>
   </tbody>

@@ -222,7 +222,29 @@ Sample: `GET /api/certificates/CERT-0001-JCNVYK-79`
 
 **Payment notes (sandbox only).** We first tried Xendit, but its Philippine onboarding only accepts SEC-registered corporations, OPCs and partnerships, so as students we use HitPay's sandbox (also allowed for CS-20). The fee comes from the database, never the browser. Users pay on HitPay's hosted page, so card and e-wallet details never reach our server. A fee is marked paid only after HitPay confirms it: the webhook's `Hitpay-Signature` must equal HMAC-SHA256 of the raw body with our webhook salt (checked with `hmac.compare_digest`), and the server then asks HitPay for the payment request status itself (`web/api.py::api_hitpay_webhook`, `web/pages.py::payment_return`). Pages show a "Test mode, no real money moves" notice. The webhook URL registered in HitPay's sandbox dashboard is `https://sertipiko.onrender.com/api/payments/hitpay/webhook`.
 
-*Add proof screenshots here after a test payment: the Pay button, HitPay's sandbox checkout, the paid record with its reference, and `GET /api/payments`.*
+**Proof: sandbox payment on the live site (December 3, 2026, PH time).** A participant (`participant05@sertipiko.test`) registered for *Responsive Web Design Basics* (fee ₱150 from the database), pressed **Pay ₱150.00 online**, paid on HitPay's sandbox checkout with QR Ph (netbank), and was sent back to Sertipiko, which asked HitPay for the status before showing *"Payment confirmed by HitPay (sandbox). Reference a35dbca2-033c-4afd-8523-2255cfaac1ae."* No real money moved.
+
+HitPay's signed webhook arrived four seconds later and passed the signature check (Render log):
+
+```
+"POST /api/payments/hitpay/webhook HTTP/1.1" 200 51 "-" "HitPay v2.0"
+```
+
+Our own API on the live site (`GET /api/payments/status` and `GET /api/payments`, signed in as the participant):
+
+```json
+{
+  "status": {"enabled": true, "message": "Sandbox: no real money moves.", "mode": "sandbox", "provider": "hitpay"},
+  "payment": {
+    "id": 75, "title": "Responsive Web Design Basics", "amount": 150, "provider": "hitpay",
+    "status": "paid", "method": "QRPH_NETBANK",
+    "reference": "a35dbca2-033c-4afd-8523-2255cfaac1ae",
+    "external_id": "SRT-349-a3449e35", "paid_at": "2026-12-02 16:46:04"
+  }
+}
+```
+
+*(Render's free plan resets the database on restart, so this record disappears after a redeploy; run a new sandbox payment before presenting.)*
 
 ## 10. Installation and run
 
