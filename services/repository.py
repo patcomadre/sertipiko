@@ -106,7 +106,7 @@ def validate_seminar_input(data: dict) -> dict:
     if fee < 0 or fee > 100000:
         raise ValidationError("Fee must be from 0 to 100,000 pesos.", "fee")
     if 0 < fee < 20:
-        raise ValidationError("Paid seminars must cost at least PHP 20 (Xendit minimum).", "fee")
+        raise ValidationError("Paid seminars must cost at least PHP 20 (online payment minimum).", "fee")
     return {
         "title": title,
         "speaker": " ".join(str(data.get("speaker", "")).split())[:120],

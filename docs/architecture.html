@@ -86,7 +86,7 @@
   <a class="back" href="/">← Back to Sertipiko</a>
   <div>
     <h1>Sertipiko · System Architecture</h1>
-    <p>Sertipiko is a Python Flask web app for seminar organizers who would otherwise type and email hundreds of certificates one by one. An organizer imports the attendance CSV; a six-stage pipeline validates and cleans it, decides who stayed long enough, stores attendees in SQLite and issues each eligible attendee a unique, checksummed certificate code. Certificates are mail-merged into PDFs (fpdf2) with a goQR verification code, emailed with a delivery log and a resend list, and can be verified by anyone on a public page. Paid seminars collect fees through Xendit in test mode.</p>
+    <p>Sertipiko is a Python Flask web app for seminar organizers who would otherwise type and email hundreds of certificates one by one. An organizer imports the attendance CSV; a six-stage pipeline validates and cleans it, decides who stayed long enough, stores attendees in SQLite and issues each eligible attendee a unique, checksummed certificate code. Certificates are mail-merged into PDFs (fpdf2) with a goQR verification code, emailed with a delivery log and a resend list, and can be verified by anyone on a public page. Paid seminars collect fees through HitPay's sandbox.</p>
   </div>
   <div class="legend" aria-label="Status legend">
     <span class="tag live">Live: built and running</span>
@@ -150,7 +150,7 @@
   <div class="boxes">
     <div class="box"><b>goQR (api.qrserver.com)</b><span class="small muted">QR image of each certificate's verify URL. Keyless; cached on disk and in memory; if it fails, the same QR is drawn on our server with segno.</span><br><span class="tag live">Live</span></div>
     <div class="box"><b>Brevo transactional email</b><span class="small muted">Sends the PDF as an attachment. Turned on by <code>EMAIL_API_KEY</code> + <code>EMAIL_SENDER</code>.</span><br><span class="tag inactive">Inactive</span> <span class="tag sim">Simulated outbox until then</span></div>
-    <div class="box"><b>Xendit invoices (test mode)</b><span class="small muted">Hosted checkout for seminar fees (GCash, Maya, cards). Turned on by a <code>xnd_development_</code> key; webhook verified by callback token, then re-checked with Xendit.</span><br><span class="tag inactive">Inactive</span></div>
+    <div class="box"><b>HitPay payment requests (sandbox)</b><span class="small muted">Hosted checkout for seminar fees. Turned on by <code>HITPAY_API_KEY</code>; only the sandbox API is ever called; webhook verified by <code>Hitpay-Signature</code> HMAC, then re-checked with HitPay.</span><br><span class="tag inactive">Inactive</span></div>
   </div>
 </div>
 
@@ -210,13 +210,13 @@ flowchart LR
     </ol>
   </div>
   <div class="flow">
-    <h3>C · Paying a seminar fee (Xendit test mode)</h3>
+    <h3>C · Paying a seminar fee (HitPay sandbox)</h3>
     <ol>
       <li>The participant presses <em>Pay</em>. The server reads the fee from the database (never from the browser).</li>
-      <li><code>XenditGateway.create_invoice()</code> creates a test invoice; a <code>payments</code> row is saved as pending.</li>
-      <li>The participant pays on Xendit's hosted checkout, so card and e-wallet details never reach our server.</li>
-      <li>Xendit calls <code>POST /api/payments/xendit/webhook</code>. The callback token is compared in constant time, then the server asks Xendit for the invoice status itself.</li>
-      <li>Only a PAID/SETTLED status marks the fee paid, which issues the certificate if attendance qualifies.</li>
+      <li><code>HitPayGateway.create_checkout()</code> creates a sandbox payment request; a <code>payments</code> row is saved as pending.</li>
+      <li>The participant pays on HitPay's hosted checkout, so card and e-wallet details never reach our server.</li>
+      <li>HitPay calls <code>POST /api/payments/hitpay/webhook</code>. The <code>Hitpay-Signature</code> HMAC of the raw body is compared in constant time, then the server asks HitPay for the payment request status itself.</li>
+      <li>Only a <code>completed</code> status from HitPay marks the fee paid, which issues the certificate if attendance qualifies.</li>
     </ol>
   </div>
   <div class="flow">
@@ -236,7 +236,7 @@ flowchart LR
   <thead><tr><th>Status</th><th>Meaning in this system</th></tr></thead>
   <tbody>
     <tr><td><span class="tag live">Live</span></td><td>Built, tested and running on the deployed URL.</td></tr>
-    <tr><td><span class="tag inactive">Inactive</span></td><td>Code and tests exist; switched on by adding a key in Render's environment (Brevo, Xendit).</td></tr>
+    <tr><td><span class="tag inactive">Inactive</span></td><td>Code and tests exist; switched on by adding a key in Render's environment (Brevo, HitPay).</td></tr>
     <tr><td><span class="tag sim">Simulated</span></td><td>Email delivery writes to a server outbox when Brevo is off. Addresses on <code>.invalid</code> domains fail on purpose to demonstrate the resend list.</td></tr>
     <tr><td><span class="tag planned">Planned</span></td><td>Logo and signature image upload on templates; revoking a certificate with a reason shown on the verify page; a hosted PostgreSQL database so data survives Render restarts; background queue for very large email batches.</td></tr>
   </tbody>

@@ -128,8 +128,8 @@ class TestOrganizerWorkflow(AppTestCase):
 
 
 class TestParticipantFlow(AppTestCase):
-    def test_join_and_pay_redirects_to_xendit(self):
-        self.app.config.update(XENDIT_SECRET_KEY="xnd_development_x")
+    def test_join_and_pay_redirects_to_hitpay(self):
+        self.app.config.update(HITPAY_API_KEY="sandbox-key")
         repository.update_seminar(self.conn, self.seminar_id, {
             "title": "Paid", "event_date": "2026-12-20", "duration_minutes": "60", "fee": "150"})
         self.form_login(PARTICIPANT)
@@ -138,14 +138,14 @@ class TestParticipantFlow(AppTestCase):
         self.client.post(f"/seminars/{self.seminar_id}/join", data={"csrf_token": token})
         attendee = repository.registrations_for(self.conn, PARTICIPANT["email"])[0]
         self.assertEqual(attendee["payment_status"], "unpaid")
-        fake_invoice = {"invoice_id": "inv1", "invoice_url": "https://checkout-staging.xendit.co/inv1", "status": "PENDING"}
-        with mock.patch("services.payment_service.XenditGateway.create_invoice", return_value=fake_invoice) as create:
+        fake_invoice = {"invoice_id": "req1", "invoice_url": "https://securecheckout.sandbox.hit-pay.com/req1", "status": "pending"}
+        with mock.patch("services.payment_service.HitPayGateway.create_checkout", return_value=fake_invoice) as create:
             response = self.client.post(f"/registrations/{attendee['id']}/pay", data={"csrf_token": token})
         self.assertEqual(response.headers["Location"], fake_invoice["invoice_url"])
         self.assertEqual(create.call_args.args[1], 150.0)   # amount from the database
         external_id = repository.list_payments(self.conn, email=PARTICIPANT["email"])[0]["external_id"]
-        with mock.patch("services.payment_service.XenditGateway.get_invoice",
-                        return_value={"status": "PAID", "method": "GCASH", "reference": "inv1"}):
+        with mock.patch("services.payment_service.HitPayGateway.get_status",
+                        return_value={"status": "completed", "method": "CARD", "reference": "pay1"}):
             self.client.get(f"/payments/return?external_id={external_id}")
         self.assertEqual(repository.get_payment(self.conn, external_id)["status"], "paid")
 

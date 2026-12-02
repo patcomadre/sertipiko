@@ -65,7 +65,7 @@ class PipelineError(SertipikoError):
 
 
 class ExternalServiceError(SertipikoError):
-    """An external API (goQR, Brevo, Xendit) failed or timed out."""
+    """An external API (goQR, Brevo, HitPay) failed or timed out."""
 
     status_code = 502
 
@@ -79,4 +79,4 @@ class EmailServiceError(ExternalServiceError):
 
 
 class PaymentServiceError(ExternalServiceError):
-    """Xendit test-mode payment request failed."""
+    """HitPay sandbox payment request failed."""

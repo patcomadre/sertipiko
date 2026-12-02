@@ -15,7 +15,7 @@ from services.certificate_codes import validate_code
 from services.database import count_rows, get_db
 from services.pdf_renderer import render_certificate
 from services.template_renderer import PLACEHOLDERS
-from web.helpers import (SAMPLE_CERT, base_url, can_view_certificate, email_sender, output_dir,
+from web.helpers import (SAMPLE_CERT, apply_provider_status, base_url, can_view_certificate, email_sender, output_dir,
                          owned_seminar, payment_gateway)
 from web.security import login_required
 
@@ -413,10 +413,10 @@ def pay(attendee_id):
     gateway = payment_gateway()
     external_id = f"SRT-{attendee_id}-{secrets.token_hex(4)}"
     try:
-        invoice = gateway.create_invoice(
-            external_id, seminar["fee"], f"Seminar fee: {seminar['title']} (TEST MODE)", g.user.email,
-            success_url=f"{base_url()}{url_for('pages.payment_return', external_id=external_id)}",
-            failure_url=f"{base_url()}{url_for('pages.payment_return', external_id=external_id)}",
+        invoice = gateway.create_checkout(
+            external_id, seminar["fee"], f"Seminar fee: {seminar['title']} (SANDBOX)", g.user.email,
+            g.user.full_name,
+            redirect_url=f"{base_url()}{url_for('pages.payment_return', external_id=external_id)}",
         )
     except PaymentServiceError as exc:
         flash(exc.message, "error")
@@ -439,18 +439,15 @@ def payment_return():
     if attendee["email"] != g.user.email:
         abort(403)
     if payment["status"] == "pending":
-        # Never trust the redirect: ask Xendit what really happened.
+        # Never trust the redirect: ask HitPay what really happened.
         try:
-            invoice = payment_gateway().get_invoice(payment["invoice_id"])
+            invoice = payment_gateway().get_status(payment["invoice_id"])
         except PaymentServiceError as exc:
-            flash(f"{exc.message} We will update it when Xendit notifies us.", "info")
+            flash(f"{exc.message} We will update it when HitPay notifies us.", "info")
             return redirect(url_for("pages.dashboard"))
-        if payment_gateway().is_paid(invoice["status"]):
-            payment = repository.mark_payment(conn, external_id, "paid", invoice["method"], invoice["reference"])
-        elif invoice["status"].upper() == "EXPIRED":
-            payment = repository.mark_payment(conn, external_id, "expired")
+        payment = apply_provider_status(conn, external_id, invoice)
     if payment["status"] == "paid":
-        flash(f"Payment confirmed by Xendit (test mode). Reference {payment['reference']}.", "success")
+        flash(f"Payment confirmed by HitPay (sandbox). Reference {payment['reference']}.", "success")
     else:
         flash(f"Payment not completed yet (status: {payment['status']}).", "info")
     return redirect(url_for("pages.dashboard"))

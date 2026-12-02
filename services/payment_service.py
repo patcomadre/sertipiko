@@ -1,98 +1,106 @@
-"""Xendit test-mode payments for seminar fees.
+"""HitPay sandbox payments for seminar fees.
 
 Rules followed (requirements section 8):
+- Sandbox only: this client only ever talks to api.sandbox.hit-pay.com, so no
+  real money can move even if a production key is pasted by mistake.
 - The amount always comes from our database, never from the browser.
-- The user pays on Xendit's hosted checkout, so card / e-wallet details never
+- The user pays on HitPay's hosted checkout, so card / e-wallet details never
   touch our server.
-- A fee is marked paid only after Xendit confirms it: either the webhook
-  (verified with the x-callback-token header) or our server asking Xendit for
-  the invoice status. The browser redirect alone proves nothing.
+- A fee is marked paid only after HitPay confirms it: the webhook body must
+  carry a valid Hitpay-Signature (HMAC-SHA256 with our webhook salt), and the
+  server then asks HitPay for the payment request status itself. The browser
+  redirect alone proves nothing.
 """
+import hashlib
 import hmac
 
 import requests
 
 from errors import PaymentServiceError
 
-XENDIT_INVOICE_URL = "https://api.xendit.co/v2/invoices"
+SANDBOX_API = "https://api.sandbox.hit-pay.com/v1/payment-requests"
 TIMEOUT_SECONDS = 10
-PAID_STATUSES = {"PAID", "SETTLED"}
+PAID_STATUSES = {"completed"}
 
 
-class XenditGateway:
-    provider = "xendit"
+class HitPayGateway:
+    provider = "hitpay"
 
-    def __init__(self, secret_key: str, webhook_token: str = ""):
-        self._secret_key = secret_key
-        self._webhook_token = webhook_token
+    def __init__(self, api_key: str, webhook_salt: str = "", currency: str = "PHP"):
+        self._api_key = api_key
+        self._webhook_salt = webhook_salt
+        self._currency = currency
 
     @property
     def enabled(self) -> bool:
-        return bool(self._secret_key)
+        return bool(self._api_key)
 
     @property
     def mode(self) -> str:
-        if not self._secret_key:
-            return "off"
-        return "test" if self._secret_key.startswith("xnd_development_") else "live-key-rejected"
+        return "sandbox" if self.enabled else "off"
 
-    def _require_test_key(self) -> None:
+    def _headers(self) -> dict:
         if not self.enabled:
-            raise PaymentServiceError("Online payment is not switched on (no Xendit test key).")
-        if self.mode != "test":
-            raise PaymentServiceError("Only Xendit TEST keys (xnd_development_...) are allowed.")
+            raise PaymentServiceError("Online payment is not switched on (no HitPay sandbox key).")
+        return {"X-BUSINESS-API-KEY": self._api_key, "X-Requested-With": "XMLHttpRequest"}
 
-    def create_invoice(self, external_id: str, amount: float, description: str,
-                       payer_email: str, success_url: str, failure_url: str) -> dict:
-        self._require_test_key()
+    def create_checkout(self, reference: str, amount: float, purpose: str, email: str, name: str,
+                        redirect_url: str) -> dict:
+        """Create a HitPay payment request and return its id and hosted checkout URL."""
+        headers = self._headers()
         if amount <= 0:
             raise PaymentServiceError("Amount must be more than zero.")
-        payload = {
-            "external_id": external_id,
-            "amount": round(amount, 2),
-            "currency": "PHP",
-            "description": description,
-            "payer_email": payer_email,
-            "success_redirect_url": success_url,
-            "failure_redirect_url": failure_url,
-            "invoice_duration": 86400,
+        form = {
+            "amount": f"{amount:.2f}",
+            "currency": self._currency,
+            "reference_number": reference,
+            "purpose": purpose[:255],
+            "email": email,
+            "name": name,
+            "redirect_url": redirect_url,
         }
         try:
-            response = requests.post(
-                XENDIT_INVOICE_URL, json=payload, auth=(self._secret_key, ""),
-                timeout=TIMEOUT_SECONDS,
-            )
+            response = requests.post(SANDBOX_API, data=form, headers=headers, timeout=TIMEOUT_SECONDS)
             response.raise_for_status()
+        except requests.HTTPError as exc:
+            detail = ""
+            if exc.response is not None:
+                try:
+                    detail = exc.response.json().get("message", "")
+                except ValueError:
+                    detail = ""
+            raise PaymentServiceError(f"HitPay refused the payment request. {detail}".strip()) from exc
         except requests.RequestException as exc:
-            raise PaymentServiceError("Xendit is unavailable. Please try again in a minute.") from exc
+            raise PaymentServiceError("HitPay is unavailable. Please try again in a minute.") from exc
         data = response.json()
-        return {"invoice_id": data["id"], "invoice_url": data["invoice_url"], "status": data["status"]}
+        return {"invoice_id": data["id"], "invoice_url": data["url"], "status": data.get("status", "pending")}
 
-    def get_invoice(self, invoice_id: str) -> dict:
-        self._require_test_key()
+    def get_status(self, request_id: str) -> dict:
+        """Ask HitPay directly what happened to a payment request."""
+        headers = self._headers()
         try:
-            response = requests.get(
-                f"{XENDIT_INVOICE_URL}/{invoice_id}", auth=(self._secret_key, ""),
-                timeout=TIMEOUT_SECONDS,
-            )
+            response = requests.get(f"{SANDBOX_API}/{request_id}", headers=headers, timeout=TIMEOUT_SECONDS)
             response.raise_for_status()
         except requests.RequestException as exc:
-            raise PaymentServiceError("Could not confirm the payment with Xendit.") from exc
+            raise PaymentServiceError("Could not confirm the payment with HitPay.") from exc
         data = response.json()
+        payments = data.get("payments") or []
+        paid = next((p for p in payments if p.get("status") == "succeeded"), payments[0] if payments else {})
         return {
-            "status": data.get("status", ""),
-            "method": data.get("payment_channel") or data.get("payment_method") or "",
-            "reference": data.get("id", invoice_id),
-            "external_id": data.get("external_id", ""),
+            "status": str(data.get("status", "")),
+            "method": str(paid.get("payment_type", "")).upper(),
+            "reference": str(paid.get("id") or data.get("id", request_id)),
+            "external_id": str(data.get("reference_number", "")),
             "amount": data.get("amount", 0),
         }
 
-    def verify_webhook(self, token_header: str | None) -> bool:
-        """Constant-time comparison of Xendit's callback token."""
-        if not self._webhook_token or not token_header:
+    def verify_webhook(self, raw_body: bytes, signature: str | None) -> bool:
+        """Hitpay-Signature must equal HMAC-SHA256(salt, raw body), compared in constant time."""
+        if not self._webhook_salt or not signature:
             return False
-        return hmac.compare_digest(self._webhook_token, token_header)
+        expected = hmac.new(self._webhook_salt.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, signature.strip())
 
     @staticmethod
     def is_paid(status: str) -> bool:
-        return status.upper() in PAID_STATUSES
+        return status.lower() in PAID_STATUSES

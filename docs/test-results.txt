@@ -6,8 +6,8 @@ test_login_logout_and_me (test_api.TestAuthApi.test_login_logout_and_me) ... ok
 test_register_validation_and_conflict (test_api.TestAuthApi.test_register_validation_and_conflict) ... ok
 test_wrong_password (test_api.TestAuthApi.test_wrong_password) ... ok
 test_status_when_off (test_api.TestPaymentApi.test_status_when_off) ... ok
-test_webhook_marks_paid_only_after_xendit_confirms (test_api.TestPaymentApi.test_webhook_marks_paid_only_after_xendit_confirms) ... ok
-test_webhook_rejects_bad_token (test_api.TestPaymentApi.test_webhook_rejects_bad_token) ... ok
+test_webhook_marks_paid_only_after_hitpay_confirms (test_api.TestPaymentApi.test_webhook_marks_paid_only_after_hitpay_confirms) ... ok
+test_webhook_rejects_bad_signature (test_api.TestPaymentApi.test_webhook_rejects_bad_signature) ... ok
 test_crud_as_owner (test_api.TestSeminarApi.test_crud_as_owner) ... ok
 test_form_post_without_json_or_token_is_blocked (test_api.TestSeminarApi.test_form_post_without_json_or_token_is_blocked) ... ok
 test_permissions (test_api.TestSeminarApi.test_permissions) ... ok
@@ -34,7 +34,7 @@ test_create_edit_delete_seminar_and_template (test_pages.TestOrganizerWorkflow.t
 test_import_send_resend_download (test_pages.TestOrganizerWorkflow.test_import_send_resend_download) ... ok
 test_participant_cannot_open_management_or_others_pdf (test_pages.TestOrganizerWorkflow.test_participant_cannot_open_management_or_others_pdf) ... ok
 test_wrong_file_type_rejected (test_pages.TestOrganizerWorkflow.test_wrong_file_type_rejected) ... ok
-test_join_and_pay_redirects_to_xendit (test_pages.TestParticipantFlow.test_join_and_pay_redirects_to_xendit) ... ok
+test_join_and_pay_redirects_to_hitpay (test_pages.TestParticipantFlow.test_join_and_pay_redirects_to_hitpay) ... ok
 test_public_pages_load (test_pages.TestPublicPages.test_public_pages_load) ... ok
 test_unknown_page_404_and_protected_page_redirects (test_pages.TestPublicPages.test_unknown_page_404_and_protected_page_redirects) ... ok
 test_verify_messages (test_pages.TestPublicPages.test_verify_messages) ... ok
@@ -98,6 +98,11 @@ test_brevo_needs_key (test_services.TestEmailSenders.test_brevo_needs_key) ... o
 test_brevo_success (test_services.TestEmailSenders.test_brevo_success) ... ok
 test_build_sender_picks_by_config (test_services.TestEmailSenders.test_build_sender_picks_by_config) ... ok
 test_simulated_writes_outbox_and_fails_invalid_domain (test_services.TestEmailSenders.test_simulated_writes_outbox_and_fails_invalid_domain) ... ok
+test_create_checkout_uses_server_amount_and_sandbox (test_services.TestHitPayGateway.test_create_checkout_uses_server_amount_and_sandbox) ... ok
+test_disabled_and_bad_amount (test_services.TestHitPayGateway.test_disabled_and_bad_amount) ... ok
+test_failures_raise_service_error (test_services.TestHitPayGateway.test_failures_raise_service_error) ... ok
+test_get_status_and_is_paid (test_services.TestHitPayGateway.test_get_status_and_is_paid) ... ok
+test_webhook_signature (test_services.TestHitPayGateway.test_webhook_signature) ... ok
 test_bad_template_raises (test_services.TestPdfRenderer.test_bad_template_raises) ... ok
 test_fit_font_size_recursion (test_services.TestPdfRenderer.test_fit_font_size_recursion) ... ok
 test_goqr_failure_uses_local_qr (test_services.TestPdfRenderer.test_goqr_failure_uses_local_qr) ... ok
@@ -118,13 +123,8 @@ test_pretty_date (test_services.TestTemplateRenderer.test_pretty_date) ... ok
 test_render_fills_placeholders (test_services.TestTemplateRenderer.test_render_fills_placeholders) ... ok
 test_unbalanced_braces_and_empty (test_services.TestTemplateRenderer.test_unbalanced_braces_and_empty) ... ok
 test_unknown_placeholder (test_services.TestTemplateRenderer.test_unknown_placeholder) ... ok
-test_create_invoice_uses_server_amount (test_services.TestXenditGateway.test_create_invoice_uses_server_amount) ... ok
-test_disabled_live_key_and_bad_amount (test_services.TestXenditGateway.test_disabled_live_key_and_bad_amount) ... ok
-test_get_invoice_and_is_paid (test_services.TestXenditGateway.test_get_invoice_and_is_paid) ... ok
-test_network_failure (test_services.TestXenditGateway.test_network_failure) ... ok
-test_webhook_token (test_services.TestXenditGateway.test_webhook_token) ... ok
 
 ----------------------------------------------------------------------
-Ran 123 tests in 41.001s
+Ran 123 tests in 33.901s
 
 OK

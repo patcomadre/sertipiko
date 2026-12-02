@@ -21,7 +21,7 @@ services:
         sync: false
       - key: EMAIL_SENDER
         sync: false
-      - key: XENDIT_SECRET_KEY
+      - key: HITPAY_API_KEY
         sync: false
-      - key: XENDIT_WEBHOOK_TOKEN
+      - key: HITPAY_WEBHOOK_SALT
         sync: false

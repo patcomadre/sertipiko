@@ -80,7 +80,7 @@ class TestAttendeesAndCertificates(DbTestCase):
         repository.update_seminar(self.conn, self.seminar_id, {**SEMINAR, "fee": "200"})
         attendee_id = self.add()
         self.assertIsNone(repository.get_attendee(self.conn, attendee_id)["code"])
-        repository.create_payment(self.conn, attendee_id, 200, "xendit", "SRT-1", "inv1")
+        repository.create_payment(self.conn, attendee_id, 200, "hitpay", "SRT-1", "inv1")
         repository.mark_payment(self.conn, "SRT-1", "paid", "GCASH", "inv1")
         self.assertIsNotNone(repository.get_attendee(self.conn, attendee_id)["code"])
         # a second webhook for the same payment changes nothing

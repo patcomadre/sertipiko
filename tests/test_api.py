@@ -1,4 +1,7 @@
 """REST API endpoints through Flask's test client: status codes and JSON."""
+import hashlib
+import hmac
+import json
 import unittest
 from unittest import mock
 
@@ -136,30 +139,33 @@ class TestPaymentApi(AppTestCase):
         data = self.client.get("/api/payments/status").get_json()
         self.assertFalse(data["enabled"])
 
-    def test_webhook_rejects_bad_token(self):
-        response = self.client.post("/api/payments/xendit/webhook", json={"external_id": "x"},
-                                    headers={"x-callback-token": "wrong"})
-        self.assertEqual(response.status_code, 401)
+    def post_webhook(self, payload: dict, salt="salt"):
+        body = json.dumps(payload).encode()
+        signature = hmac.new(salt.encode(), body, hashlib.sha256).hexdigest()
+        return self.client.post("/api/payments/hitpay/webhook", data=body, content_type="application/json",
+                                headers={"Hitpay-Signature": signature})
 
-    def test_webhook_marks_paid_only_after_xendit_confirms(self):
-        self.app.config.update(XENDIT_SECRET_KEY="xnd_development_x", XENDIT_WEBHOOK_TOKEN="tok")
+    def test_webhook_rejects_bad_signature(self):
+        self.app.config.update(HITPAY_API_KEY="k", HITPAY_WEBHOOK_SALT="salt")
+        self.assertEqual(self.post_webhook({"reference_number": "x"}, salt="wrong").status_code, 401)
+
+    def test_webhook_marks_paid_only_after_hitpay_confirms(self):
+        self.app.config.update(HITPAY_API_KEY="k", HITPAY_WEBHOOK_SALT="salt")
         repository.update_seminar(self.conn, self.seminar_id, {**SEMINAR, "fee": "100"})
         attendee_id = repository.add_attendee(self.conn, self.seminar_id, {
             "full_name": "Paula Participant", "email": PARTICIPANT["email"], "attended_minutes": "100"})
-        repository.create_payment(self.conn, attendee_id, 100, "xendit", "SRT-9", "inv9")
-        headers = {"x-callback-token": "tok"}
-        with mock.patch("services.payment_service.XenditGateway.get_invoice",
-                        return_value={"status": "PENDING", "method": "", "reference": "inv9"}):
-            pending = self.client.post("/api/payments/xendit/webhook", json={"external_id": "SRT-9", "status": "PAID"},
-                                       headers=headers)
-        self.assertEqual(pending.get_json()["status"], "pending")   # body said PAID, Xendit said no
-        with mock.patch("services.payment_service.XenditGateway.get_invoice",
-                        return_value={"status": "PAID", "method": "GCASH", "reference": "inv9"}):
-            paid = self.client.post("/api/payments/xendit/webhook", json={"external_id": "SRT-9"}, headers=headers)
+        repository.create_payment(self.conn, attendee_id, 100, "hitpay", "SRT-9", "req9")
+        with mock.patch("services.payment_service.HitPayGateway.get_status",
+                        return_value={"status": "pending", "method": "", "reference": "req9"}):
+            pending = self.post_webhook({"id": "req9", "reference_number": "SRT-9", "status": "completed"})
+        self.assertEqual(pending.get_json()["status"], "pending")   # body said completed, HitPay said no
+        with mock.patch("services.payment_service.HitPayGateway.get_status",
+                        return_value={"status": "completed", "method": "CARD", "reference": "pay9"}):
+            paid = self.post_webhook({"id": "req9", "reference_number": "SRT-9"})
         self.assertEqual(paid.get_json()["status"], "paid")
         self.assertIsNotNone(repository.get_attendee(self.conn, attendee_id)["code"])
-        unknown = self.client.post("/api/payments/xendit/webhook", json={"external_id": "nope"}, headers=headers)
-        self.assertEqual(unknown.status_code, 404)
+        unknown = self.post_webhook({"reference_number": "nope"})
+        self.assertEqual(unknown.get_json(), {"ignored": True})
 
 
 if __name__ == "__main__":

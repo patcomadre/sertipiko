@@ -8,7 +8,7 @@ from services import certificate_service, repository
 from services.certificate_codes import validate_code
 from services.database import get_db
 from web.auth import sign_in
-from web.helpers import base_url, email_sender, output_dir, payment_gateway
+from web.helpers import apply_provider_status, base_url, email_sender, output_dir, payment_gateway
 from web.security import login_required
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -274,9 +274,9 @@ def api_run_create():
 @bp.get("/payments/status")
 def api_payment_status():
     gateway = payment_gateway()
-    return jsonify(provider="xendit", enabled=gateway.enabled, mode=gateway.mode,
-                   message="Test mode: no real money moves." if gateway.enabled
-                   else "Online payment is switched off (no Xendit test key configured).")
+    return jsonify(provider="hitpay", enabled=gateway.enabled, mode=gateway.mode,
+                   message="Sandbox: no real money moves." if gateway.enabled
+                   else "Online payment is switched off (no HitPay sandbox key configured).")
 
 
 @bp.get("/payments")
@@ -290,25 +290,30 @@ def api_payments():
     return jsonify(payments=rows, count=len(rows))
 
 
-@bp.post("/payments/xendit/webhook")
-def api_xendit_webhook():
+@bp.post("/payments/hitpay/webhook")
+def api_hitpay_webhook():
+    """HitPay event webhook (payment_request.completed / .failed)."""
     gateway = payment_gateway()
-    if not gateway.verify_webhook(request.headers.get("x-callback-token")):
-        return jsonify(error="Invalid callback token."), 401
+    raw = request.get_data()  # the signature covers the exact bytes HitPay sent
+    if not gateway.verify_webhook(raw, request.headers.get("Hitpay-Signature")):
+        return jsonify(error="Invalid signature."), 401
     data = request.get_json(silent=True) or {}
-    external_id = str(data.get("external_id", ""))
+    conn = get_db()
+    payment = None
+    external_id = str(data.get("reference_number", ""))
+    if external_id:
+        try:
+            payment = repository.get_payment(conn, external_id)
+        except NotFoundError:
+            payment = None
+    if payment is None:
+        # Events we did not start (for example charge.created) are acknowledged and ignored.
+        return jsonify(ignored=True), 200
+    # Double-check with HitPay's API instead of trusting the body alone.
     try:
-        payment = repository.get_payment(get_db(), external_id)
-    except NotFoundError:
-        return jsonify(error="Unknown external_id."), 404
-    # Double-check with Xendit's API instead of trusting the body alone.
-    try:
-        invoice = gateway.get_invoice(payment["invoice_id"] or str(data.get("id", "")))
+        status = gateway.get_status(payment["invoice_id"] or str(data.get("id", "")))
     except PaymentServiceError as exc:
         current_app.logger.warning("Webhook confirm failed: %s", exc.message)
         return jsonify(error=exc.message), 502
-    if gateway.is_paid(invoice["status"]):
-        payment = repository.mark_payment(get_db(), external_id, "paid", invoice["method"], invoice["reference"])
-    elif invoice["status"].upper() == "EXPIRED":
-        payment = repository.mark_payment(get_db(), external_id, "expired")
+    payment = apply_provider_status(conn, external_id, status)
     return jsonify(status=payment["status"], external_id=external_id)

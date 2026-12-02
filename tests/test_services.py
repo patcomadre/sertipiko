@@ -12,7 +12,7 @@ from errors import (CertificateCodeError, EmailServiceError, PaymentServiceError
 from services import qr_service
 from services.certificate_codes import checksum, generate_unique_code, make_code, validate_code
 from services.email_service import BrevoEmailSender, EmailMessage, SimulatedEmailSender, build_sender
-from services.payment_service import XenditGateway
+from services.payment_service import SANDBOX_API, HitPayGateway
 from services.pdf_renderer import fit_font_size, hex_to_rgb, pdf_safe, render_certificate
 from services.template_renderer import check_template, placeholders_in, pretty_date, render
 from tests.helpers import FAKE_PNG
@@ -225,44 +225,57 @@ class TestEmailSenders(unittest.TestCase):
         self.assertIsInstance(build_sender({"EMAIL_API_KEY": "k", "EMAIL_SENDER": "a@b.co"}), BrevoEmailSender)
 
 
-class TestXenditGateway(unittest.TestCase):
+class TestHitPayGateway(unittest.TestCase):
     def setUp(self):
-        self.gateway = XenditGateway("xnd_development_abc", "token123")
+        self.gateway = HitPayGateway("sandbox-key", "salt123")
 
     @mock.patch("services.payment_service.requests.post")
-    def test_create_invoice_uses_server_amount(self, post):
-        post.return_value = fake_response(json_data={"id": "inv1", "invoice_url": "https://x/inv1", "status": "PENDING"})
-        invoice = self.gateway.create_invoice("SRT-1", 250.0, "Fee", "a@b.co", "https://s", "https://f")
-        self.assertEqual(invoice["invoice_id"], "inv1")
-        self.assertEqual(post.call_args.kwargs["json"]["amount"], 250.0)
+    def test_create_checkout_uses_server_amount_and_sandbox(self, post):
+        post.return_value = fake_response(json_data={"id": "req1", "url": "https://sandbox/req1", "status": "pending"})
+        checkout = self.gateway.create_checkout("SRT-1", 250.0, "Fee", "a@b.co", "Ana", "https://return")
+        self.assertEqual(checkout["invoice_id"], "req1")
+        self.assertEqual(post.call_args.args[0], SANDBOX_API)
+        self.assertEqual(post.call_args.kwargs["data"]["amount"], "250.00")
+        self.assertEqual(post.call_args.kwargs["headers"]["X-BUSINESS-API-KEY"], "sandbox-key")
 
     @mock.patch("services.payment_service.requests.get")
-    def test_get_invoice_and_is_paid(self, get):
-        get.return_value = fake_response(json_data={"id": "inv1", "status": "PAID", "payment_channel": "GCASH"})
-        invoice = self.gateway.get_invoice("inv1")
-        self.assertTrue(XenditGateway.is_paid(invoice["status"]))
-        self.assertEqual(invoice["method"], "GCASH")
-        self.assertFalse(XenditGateway.is_paid("PENDING"))
+    def test_get_status_and_is_paid(self, get):
+        get.return_value = fake_response(json_data={
+            "id": "req1", "status": "completed", "reference_number": "SRT-1",
+            "payments": [{"id": "pay9", "status": "succeeded", "payment_type": "card"}]})
+        status = self.gateway.get_status("req1")
+        self.assertTrue(HitPayGateway.is_paid(status["status"]))
+        self.assertEqual((status["method"], status["reference"]), ("CARD", "pay9"))
+        self.assertFalse(HitPayGateway.is_paid("pending"))
 
-    @mock.patch("services.payment_service.requests.post", side_effect=requests.ConnectionError("down"))
-    def test_network_failure(self, _post):
+    @mock.patch("services.payment_service.requests.post")
+    def test_failures_raise_service_error(self, post):
+        post.side_effect = requests.ConnectionError("down")
         with self.assertRaises(PaymentServiceError):
-            self.gateway.create_invoice("SRT-1", 100, "Fee", "a@b.co", "s", "f")
+            self.gateway.create_checkout("SRT-1", 100, "Fee", "a@b.co", "Ana", "r")
+        post.side_effect = None
+        post.return_value = fake_response(status=422, json_data={"message": "The amount is invalid."})
+        with self.assertRaisesRegex(PaymentServiceError, "amount is invalid"):
+            self.gateway.create_checkout("SRT-1", 100, "Fee", "a@b.co", "Ana", "r")
 
-    def test_disabled_live_key_and_bad_amount(self):
+    def test_disabled_and_bad_amount(self):
         with self.assertRaises(PaymentServiceError):
-            XenditGateway("").create_invoice("x", 100, "d", "e", "s", "f")
+            HitPayGateway("").create_checkout("x", 100, "d", "e", "n", "r")
         with self.assertRaises(PaymentServiceError):
-            XenditGateway("xnd_production_abc").create_invoice("x", 100, "d", "e", "s", "f")
-        with self.assertRaises(PaymentServiceError):
-            self.gateway.create_invoice("x", 0, "d", "e", "s", "f")
-        self.assertEqual(XenditGateway("").mode, "off")
+            self.gateway.create_checkout("x", 0, "d", "e", "n", "r")
+        self.assertEqual(HitPayGateway("").mode, "off")
+        self.assertEqual(self.gateway.mode, "sandbox")
 
-    def test_webhook_token(self):
-        self.assertTrue(self.gateway.verify_webhook("token123"))
-        self.assertFalse(self.gateway.verify_webhook("wrong"))
-        self.assertFalse(self.gateway.verify_webhook(None))
-        self.assertFalse(XenditGateway("k").verify_webhook("anything"))
+    def test_webhook_signature(self):
+        import hashlib
+        import hmac as hmac_lib
+        body = b'{"id":"req1","status":"completed"}'
+        good = hmac_lib.new(b"salt123", body, hashlib.sha256).hexdigest()
+        self.assertTrue(self.gateway.verify_webhook(body, good))
+        self.assertFalse(self.gateway.verify_webhook(body + b" ", good))   # body changed
+        self.assertFalse(self.gateway.verify_webhook(body, "wrong"))
+        self.assertFalse(self.gateway.verify_webhook(body, None))
+        self.assertFalse(HitPayGateway("k").verify_webhook(body, good))     # no salt configured
 
 
 if __name__ == "__main__":

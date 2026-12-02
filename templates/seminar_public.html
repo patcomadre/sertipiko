@@ -24,10 +24,10 @@
       {% if joined.code %}Your certificate: <a href="{{ url_for('pages.certificate_pdf', code=joined.code) }}">{{ joined.code }}</a>{% endif %}</div>
     {% if joined.payment_status == 'unpaid' %}
       {% if payments_on %}
-        <form method="post" action="{{ url_for('pages.pay', attendee_id=joined.id) }}" data-busy="Opening Xendit…">
+        <form method="post" action="{{ url_for('pages.pay', attendee_id=joined.id) }}" data-busy="Opening HitPay…">
           {{ csrf() }}<button class="btn btn-primary" type="submit">Pay {{ seminar.fee|peso }} online</button>
         </form>
-        <p class="notice small" style="margin-top:.75rem"><strong>Test mode.</strong> Xendit's test environment: no real money moves. Never enter a real card number.</p>
+        <p class="notice small" style="margin-top:.75rem"><strong>Test mode.</strong> HitPay sandbox: no real money moves. Never enter a real card number.</p>
       {% else %}
         <p class="notice small">Online payment is switched off on this server. Pay the organizer at the venue; they will mark you as paid.</p>
       {% endif %}

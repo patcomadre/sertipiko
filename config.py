@@ -27,9 +27,10 @@ class Config:
     EMAIL_SENDER = os.getenv("EMAIL_SENDER", "")
     EMAIL_SENDER_NAME = os.getenv("EMAIL_SENDER_NAME", "Sertipiko Certificates")
 
-    # Xendit test mode. Blank key = online payment is switched off (Inactive).
-    XENDIT_SECRET_KEY = os.getenv("XENDIT_SECRET_KEY", "")
-    XENDIT_WEBHOOK_TOKEN = os.getenv("XENDIT_WEBHOOK_TOKEN", "")
+    # HitPay SANDBOX. Blank key = online payment is switched off (Inactive).
+    HITPAY_API_KEY = os.getenv("HITPAY_API_KEY", "")
+    HITPAY_WEBHOOK_SALT = os.getenv("HITPAY_WEBHOOK_SALT", "")
+    HITPAY_CURRENCY = os.getenv("HITPAY_CURRENCY", "PHP")
 
     # Seed the sample data automatically when the database is empty (Render
     # free plan has no permanent disk, so the SQLite file resets on redeploy).

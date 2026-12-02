@@ -39,7 +39,7 @@
           {% if r.code %}
             <a class="btn btn-sm btn-primary" href="{{ url_for('pages.certificate_pdf', code=r.code) }}">View PDF</a>
           {% elif r.payment_status == 'unpaid' %}
-            <form method="post" action="{{ url_for('pages.pay', attendee_id=r.id) }}" data-busy="Opening Xendit…">
+            <form method="post" action="{{ url_for('pages.pay', attendee_id=r.id) }}" data-busy="Opening HitPay…">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-primary" type="submit">Pay {{ r.fee|peso }}</button>
             </form>
@@ -51,7 +51,7 @@
   </table>
 </div>
 {% if unpaid %}
-  <p class="notice" style="margin-top:1rem"><strong>Test mode.</strong> Online payment uses Xendit's test environment: no real money moves. Never enter a real card number.</p>
+  <p class="notice" style="margin-top:1rem"><strong>Test mode.</strong> Online payment uses HitPay's sandbox: no real money moves. Never enter a real card number.</p>
 {% endif %}
 {% else %}
 <div class="empty">

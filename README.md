@@ -27,7 +27,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 3. Fill a certificate template with placeholders (`{name}`, `{seminar}`, `{date}`, …) and generate all PDFs in one batch.
 4. Give every certificate a unique code and QR code that anyone can verify on a public page.
 5. Email certificates, log every attempt, and keep a resend list for failures.
-6. Collect seminar fees online (Xendit test mode) and issue certificates only after payment.
+6. Collect seminar fees online (HitPay sandbox) and issue certificates only after payment.
 
 **Intended users.**
 
@@ -47,7 +47,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 | Batch PDF generation (fpdf2), ZIP download of all certificates | *Download all (ZIP)* |
 | Unique checksummed codes + goQR verification QR on every PDF | `/verify`, `/verify/<code>` |
 | Email delivery (Brevo, or simulated outbox), delivery log, resend list | Seminar page → *Send certificates* |
-| Participant self-registration and Xendit test-mode fee payment | `/seminars/<id>`, participant dashboard |
+| Participant self-registration and HitPay sandbox fee payment | `/seminars/<id>`, participant dashboard |
 | REST API used by tests and REST clients | `/api/*` (section 8) |
 | Light and dark mode, phone layout | all pages |
 
@@ -69,7 +69,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 | Web framework | Flask 3.1 (Jinja2 templates, blueprints) |
 | Database | SQLite (Python `sqlite3`, WAL mode, `?` placeholders) |
 | PDF | fpdf2 2.9 |
-| HTTP client | requests 2.34 (goQR, Brevo, Xendit) |
+| HTTP client | requests 2.34 (goQR, Brevo, HitPay) |
 | Config | python-dotenv |
 | Frontend | Server-rendered HTML, one CSS file, small vanilla JS, Mermaid (CDN) for diagrams |
 | Testing | `unittest` + `unittest.mock` (also runs under pytest) |
@@ -111,7 +111,7 @@ flowchart TB
   BE -->|SQL with ? placeholders| DB[("SQLite: 9 tables + data/ files")]
   BE -->|HTTPS GET| QR["goQR API"]
   BE -->|HTTPS POST| EM["Brevo email API"]
-  BE -->|HTTPS + webhook| PAY["Xendit (test mode)"]
+  BE -->|HTTPS + webhook| PAY["HitPay (sandbox)"]
 ```
 
 ## 6. Pipeline
@@ -157,8 +157,8 @@ Run it: `python -m pipeline.run` (sample CSV into seminar 1). Details and a work
 | Exceptions: custom classes, `try/except/else/finally` | `errors.py` (13 classes); `pipeline/base.py` · `PipelineStage.execute()` (all four clauses); `services/qr_service.py` · `get_qr_png()` (`else`); `pipeline/run.py` · `main()` (`finally`) | stage failures logged, friendly messages, API error JSON |
 | File input/output | read: `pipeline/acquire.py` · `AcquireStage.run()` (CSV), `services/database.py` · `init_db()` (schema.sql); write: `pipeline/run.py` · `write_reports()` (JSONL + CSV), `pipeline/generate.py` (PDFs), `services/email_service.py` · `SimulatedEmailSender.send()` (outbox), `services/qr_service.py` (QR cache) | input CSVs, logs, reports, certificates |
 | Recursion | `services/pdf_renderer.py` · `fit_font_size()` | shrinks a long attendee name 2 pt at a time until it fits the certificate; base cases: it fits, or the minimum size is reached |
-| Classes, objects, constructors, instance variables, methods | `models/user.py` · `User.__init__`; `models/seminar.py`; `services/payment_service.py` · `XenditGateway`; `pipeline/acquire.py` · `AcquireStage.__init__` | domain models and service classes |
-| Access modifiers | `User.__password_hash` (private, name-mangled); `XenditGateway._secret_key`, `BrevoEmailSender._api_key`, `AcquireStage._path` (protected) | secrets never leave their object |
+| Classes, objects, constructors, instance variables, methods | `models/user.py` · `User.__init__`; `models/seminar.py`; `services/payment_service.py` · `HitPayGateway`; `pipeline/acquire.py` · `AcquireStage.__init__` | domain models and service classes |
+| Access modifiers | `User.__password_hash` (private, name-mangled); `HitPayGateway._api_key`, `HitPayGateway._webhook_salt`, `BrevoEmailSender._api_key`, `AcquireStage._path` (protected) | secrets never leave their object |
 | Inheritance and polymorphism | `pipeline/base.py` · `PipelineStage` → 6 stage subclasses override `run()`; `pipeline/validate.py` · `RowValidator` → 4 validators override `check()`; `services/email_service.py` · `EmailSender` → `BrevoEmailSender`, `SimulatedEmailSender` override `send()`; `models/user.py` · `User` → `Organizer`, `Participant` override `can_manage()`, `home_endpoint()` | the runner, validators, delivery and permissions call one method name on different classes |
 | Git and GitHub | this repository (section 17) | feature branches, pull requests, every member commits |
 
@@ -188,9 +188,9 @@ Base path `/api`. JSON in, JSON out. Errors always look like `{"error": "message
 | GET | `/api/pipeline/runs` | Your pipeline runs | – | `200 {"runs":[...]}` | organizer |
 | GET | `/api/pipeline/runs/<id>` | One run with rejected rows | – | `200 {"run":{"stages":[...],"rejected_rows":[...]}}` | owner |
 | POST | `/api/pipeline/runs` | Run the pipeline on CSV text | `{"seminar_id":1,"csv_text":"full_name,email,attended_minutes\n...","render_pdfs":false}` | `201 {"run":{...}}` · `422` if a stage failed | owner |
-| GET | `/api/payments/status` | Is online payment on? | – | `200 {"provider":"xendit","enabled":true,"mode":"test","message":"Test mode: no real money moves."}` | public |
+| GET | `/api/payments/status` | Is online payment on? | – | `200 {"provider":"hitpay","enabled":true,"mode":"sandbox","message":"Sandbox: no real money moves."}` | public |
 | GET | `/api/payments` | Your payments | – | `200 {"payments":[...]}` | signed in |
-| POST | `/api/payments/xendit/webhook` | Xendit invoice callback | Xendit's JSON + `x-callback-token` header | `200 {"status":"paid"}` · `401` bad token | Xendit |
+| POST | `/api/payments/hitpay/webhook` | HitPay event webhook (`payment_request.completed`) | HitPay's JSON + `Hitpay-Signature` header | `200 {"status":"paid"}` · `401` bad signature | HitPay |
 
 Sample: `GET /api/certificates/CERT-0001-JCNVYK-79`
 
@@ -217,12 +217,12 @@ Sample: `GET /api/certificates/CERT-0001-JCNVYK-79`
 |---|---|---|---|---|
 | goQR (QR code generator) | https://goqr.me/api/ | QR image of each certificate's verify URL, printed on the PDF | No | 5 s timeout; cached on disk + memory; if goQR fails or blocks the server, the same QR is drawn offline with `segno` (`services/qr_service.py::local_qr_png`) |
 | Brevo transactional email | https://developers.brevo.com/ | Emails the certificate PDF as an attachment | Yes (`EMAIL_API_KEY`, free tier 300/day) | 10 s timeout; HTTP errors, 429 limit and timeouts become a `failed` delivery on the resend list; without a key the **simulated** sender writes to `data/processed/outbox/` |
-| Xendit Invoices (payment) | https://developers.xendit.co/ | Seminar fees via hosted checkout (GCash, Maya, cards) | Yes (`XENDIT_SECRET_KEY`, **test key only**) | 10 s timeout; friendly message; only `xnd_development_` keys are accepted |
+| HitPay Payment Requests (payment) | https://docs.hitpayapp.com/ | Seminar fees via HitPay's hosted checkout | Yes (`HITPAY_API_KEY`, **sandbox only**) | 10 s timeout; friendly message; the client only calls `api.sandbox.hit-pay.com`, so a live key cannot move real money |
 | Mermaid (CDN) | https://mermaid.js.org/ | Draws the pipeline diagram in the browser | No | `<noscript>` text fallback |
 
-**Payment notes (test mode only).** The fee comes from the database, never the browser. Users pay on Xendit's hosted page, so card and e-wallet details never reach our server. A fee is marked paid only after Xendit confirms it: the webhook token is checked with `hmac.compare_digest`, and the server then asks Xendit for the invoice status itself (`web/api.py::api_xendit_webhook`, `web/pages.py::payment_return`). Pages show a "Test mode, no real money moves" notice. Set the webhook URL in Xendit's dashboard to `https://sertipiko.onrender.com/api/payments/xendit/webhook`.
+**Payment notes (sandbox only).** We first tried Xendit, but its Philippine onboarding only accepts SEC-registered corporations, OPCs and partnerships, so as students we use HitPay's sandbox (also allowed for CS-20). The fee comes from the database, never the browser. Users pay on HitPay's hosted page, so card and e-wallet details never reach our server. A fee is marked paid only after HitPay confirms it: the webhook's `Hitpay-Signature` must equal HMAC-SHA256 of the raw body with our webhook salt (checked with `hmac.compare_digest`), and the server then asks HitPay for the payment request status itself (`web/api.py::api_hitpay_webhook`, `web/pages.py::payment_return`). Pages show a "Test mode, no real money moves" notice. The webhook URL registered in HitPay's sandbox dashboard is `https://sertipiko.onrender.com/api/payments/hitpay/webhook`.
 
-*Add proof screenshots here after a test payment: the Pay button, Xendit's test checkout, the paid record with its reference, and `GET /api/payments`.*
+*Add proof screenshots here after a test payment: the Pay button, HitPay's sandbox checkout, the paid record with its reference, and `GET /api/payments`.*
 
 ## 10. Installation and run
 
@@ -256,8 +256,9 @@ Open http://127.0.0.1:5000. If Windows says the port is not allowed, run `$env:P
 | `EMAIL_API_KEY` | `xkeysib-...` | no | Brevo API key; blank = simulated email |
 | `EMAIL_SENDER` | `yourname@gmail.com` | with key | verified Brevo sender address |
 | `EMAIL_SENDER_NAME` | `Sertipiko Certificates` | no | sender display name |
-| `XENDIT_SECRET_KEY` | `xnd_development_...` | no | Xendit **test** secret key; blank = payments off |
-| `XENDIT_WEBHOOK_TOKEN` | from Xendit dashboard | with key | verifies webhook calls |
+| `HITPAY_API_KEY` | from HitPay **sandbox** dashboard | no | HitPay sandbox API key; blank = payments off |
+| `HITPAY_WEBHOOK_SALT` | from the webhook endpoint in HitPay | with key | verifies `Hitpay-Signature` on webhooks |
+| `HITPAY_CURRENCY` | `PHP` | no | currency of seminar fees |
 
 ## 12. Database setup and sample data
 
@@ -319,7 +320,7 @@ python -m unittest discover -s tests -v 2> docs/test-results.txt
 | `tests/test_pipeline_stages.py` | every stage: positive, negative and boundary cases (for example exactly 80% passes, 79% fails; 0 and full duration pass, +1 fails); base class `execute()` |
 | `tests/test_pipeline_run.py` | whole run, run log, JSONL/CSV reports, failed stage stops the run |
 | `tests/test_models.py` | constructors, inherited and overridden methods, private password hash |
-| `tests/test_services.py` | codes and checksums, template placeholders, PDF render and recursion, goQR / Brevo / Xendit with mocks (success, timeout, HTTP error, 429) |
+| `tests/test_services.py` | codes and checksums, template placeholders, PDF render and recursion, goQR / Brevo / HitPay with mocks (success, timeout, HTTP error, 429) |
 | `tests/test_repository.py` | validation, duplicates (409), SQL injection stays text, certificate issue/withdraw, payments, delivery log and resend list, ZIP |
 | `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token |
 | `tests/test_pages.py` | sign-up/sign-in, CSRF, open redirect, organizer workflow end to end, participant pay flow |
@@ -335,8 +336,8 @@ Platform: **Render** free web service.
 1. Push the repository to GitHub.
 2. Render → **New → Blueprint** → choose the repository (it reads [`render.yaml`](render.yaml)).
    Build: `pip install -r requirements.txt` · Start: `gunicorn "app:create_app()" --workers 1 --timeout 120`.
-3. In the service's **Environment**, set `APP_BASE_URL` to the live URL, and optionally `EMAIL_API_KEY`/`EMAIL_SENDER` and `XENDIT_SECRET_KEY`/`XENDIT_WEBHOOK_TOKEN`.
-4. Deploy, then open the URL and test: sign in, import `participants_sample.csv`, send, verify a code, and (if Xendit is on) a test payment.
+3. In the service's **Environment**, set `APP_BASE_URL` to the live URL, and optionally `EMAIL_API_KEY`/`EMAIL_SENDER` and `HITPAY_API_KEY`/`HITPAY_WEBHOOK_SALT`.
+4. Deploy, then open the URL and test: sign in, import `participants_sample.csv`, send, verify a code, and (if HitPay is on) a sandbox payment.
 
 Free-tier limits we ran into: the service sleeps after 15 minutes (first request takes about a minute, so open it before presenting); there is no permanent disk, so the SQLite file and PDFs reset on every restart. The app handles this by seeding an empty database on start (about 20 seconds, hence `--timeout 120`) and re-rendering PDFs on demand.
 

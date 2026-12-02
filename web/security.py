@@ -7,7 +7,7 @@ from flask import abort, flash, g, jsonify, redirect, request, session, url_for
 from services import repository
 from services.database import get_db
 
-CSRF_EXEMPT_PATHS = {"/api/payments/xendit/webhook"}
+CSRF_EXEMPT_PATHS = {"/api/payments/hitpay/webhook"}
 
 
 def load_user() -> None:

@@ -70,7 +70,7 @@ class AppTestCase(DbTestCase):
         self.app = create_app({
             "TESTING": True, "DATABASE": str(self.tmp / "test.db"), "AUTO_SEED": False,
             "CERT_OUTPUT_DIR": str(self.tmp / "certs"), "APP_BASE_URL": "http://test.local",
-            "EMAIL_API_KEY": "", "XENDIT_SECRET_KEY": "", "XENDIT_WEBHOOK_TOKEN": "",
+            "EMAIL_API_KEY": "", "HITPAY_API_KEY": "", "HITPAY_WEBHOOK_SALT": "",
         })
         self.client = self.app.test_client()
         self.outbox_patch = mock.patch("services.email_service.OUTBOX_DIR", self.tmp / "outbox")
