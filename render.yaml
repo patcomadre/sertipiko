@@ -1,0 +1,27 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: sertipiko
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # The first start seeds the sample data (about 20 s), so allow a longer timeout.
+    startCommand: gunicorn "app:create_app()" --workers 1 --timeout 120
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_BASE_URL
+        sync: false
+      - key: AUTO_SEED
+        value: "1"
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_SENDER
+        sync: false
+      - key: XENDIT_SECRET_KEY
+        sync: false
+      - key: XENDIT_WEBHOOK_TOKEN
+        sync: false
