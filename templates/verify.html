@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Verify a certificate{% endblock %}
+{% block content %}
+<div style="max-width:680px;margin:0 auto" class="stack">
+  <h1>Verify a certificate</h1>
+  <form class="verify-box" method="get" action="{{ url_for('pages.verify_form') }}">
+    <label class="sr-only" for="code">Certificate code</label>
+    <input id="code" name="code" type="text" value="{{ code }}" placeholder="CERT-0000-XXXXXX-00" autocomplete="off" required>
+    <button class="btn btn-primary" type="submit">Verify</button>
+  </form>
+
+  {% if result %}
+  <section class="verdict valid" aria-live="polite">
+    <h2>✓ Valid certificate</h2>
+    <dl class="facts">
+      <dt>Awarded to</dt><dd>{{ result.full_name }}</dd>
+      <dt>Seminar</dt><dd>{{ result.title }}</dd>
+      <dt>Date</dt><dd>{{ result.event_date }}</dd>
+      <dt>Issued by</dt><dd>{{ result.organizer_org or result.organizer_name }}</dd>
+      <dt>Attendance</dt><dd>{{ '%.0f'|format(result.attendance_pct) }}%</dd>
+      <dt>Code</dt><dd class="mono">{{ result.code }}</dd>
+    </dl>
+  </section>
+  {% elif error %}
+  <section class="verdict invalid" role="alert">
+    <h2>✗ Not verified</h2>
+    <p style="margin:0">{{ error }}</p>
+  </section>
+  {% else %}
+  <p class="muted">Codes look like <span class="mono">CERT-0007-K3M9QX-42</span>. The last two digits are a check number, so most typos are caught immediately.</p>
+  {% endif %}
+</div>
+{% endblock %}

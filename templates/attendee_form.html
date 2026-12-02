@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Edit attendee{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;margin:0 auto">
+  <p class="small"><a href="{{ url_for('pages.seminar_detail', seminar_id=seminar.id) }}#attendees">← {{ seminar.title }}</a></p>
+  <h1>Edit attendee</h1>
+  {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" novalidate>
+    {{ csrf() }}
+    <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" value="{{ form.full_name }}" required></div>
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="{{ form.email }}" required>
+      <div class="hint">Fix a typo here, then press Resend, to deliver the certificate to the right inbox.</div></div>
+    <div class="row">
+      <div class="field"><label for="attended_minutes">Minutes attended</label><input id="attended_minutes" name="attended_minutes" type="number" min="0" max="{{ seminar.duration_minutes }}" value="{{ form.attended_minutes }}" required>
+        <div class="hint">0 to {{ seminar.duration_minutes }}. Needs {{ (seminar.duration_minutes * seminar.min_attendance_pct + 99) // 100 }} for a certificate.</div></div>
+      <div class="field"><label for="affiliation">Affiliation</label><input id="affiliation" name="affiliation" value="{{ form.affiliation }}"></div>
+    </div>
+    <div class="actions"><button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn" href="{{ url_for('pages.seminar_detail', seminar_id=seminar.id) }}#attendees">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

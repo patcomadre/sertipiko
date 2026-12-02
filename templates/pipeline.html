@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Pipeline{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Processing pipeline</h1>
+    <p class="muted">What happens to an attendance CSV, stage by stage, and what the last run did.</p></div>
+</div>
+
+<section class="card" aria-labelledby="diagram">
+  <h2 id="diagram">Diagram</h2>
+  <pre class="mermaid">
+flowchart LR
+  A["1 Acquire<br>CSV upload / file"] --> B["2 Validate<br>required, email, minutes 0..duration"]
+  B -->|invalid| X["Rejected rows<br>with reason"]
+  B -->|valid| C["3 Clean<br>trim, title-case, dedupe by email"]
+  C -->|duplicate| X
+  C --> D["4 Process<br>attendance %, eligibility"]
+  D --> E[("5 Store<br>SQLite + certificate codes")]
+  E --> F["6 Generate<br>PDF + goQR code"]
+  F --> G["Serve<br>/api, dashboard, verify page"]
+  G --> H["Deliver<br>Brevo email + delivery log"]
+  </pre>
+  <noscript><p class="muted">Diagram needs JavaScript. Stages: Acquire → Validate → Clean → Process → Store → Generate → Serve → Deliver.</p></noscript>
+</section>
+
+{% if selected %}
+<section style="margin-top:1.5rem" aria-labelledby="run-title">
+  <div class="card-head">
+    <h2 id="run-title">Run #{{ selected.id }} · {{ selected.title or 'deleted seminar' }}</h2>
+    <span class="badge {{ 'badge-ok' if selected.status == 'done' else 'badge-bad' }}">{{ selected.status }}</span>
+  </div>
+  <p class="muted small">{{ selected.source_file }} · started {{ selected.started_at }} UTC · by {{ selected.triggered_by }} ·
+    {{ selected.records_in }} rows in, {{ selected.records_out }} stored, {{ selected.rejected }} rejected</p>
+  <ol class="stages" style="list-style:none;padding:0">
+    {% for s in selected.stages %}
+    <li class="stage {{ s.status|replace(' ', '-') }}">
+      <div class="name">{{ loop.index }}. {{ s.name }}</div>
+      <div class="small"><span class="badge {{ 'badge-ok' if s.status == 'done' else ('badge-bad' if s.status == 'failed' else '') }}">{{ s.status }}</span></div>
+      <div class="small muted" style="margin-top:.35rem">in {{ s.records_in }} → out {{ s.records_out }}{% if s.rejected %}<br><strong style="color:var(--bad)">{{ s.rejected }} rejected</strong>{% endif %}<br>{{ '%.3f'|format(s.seconds) }} s</div>
+      {% if s.message %}<div class="small" style="margin-top:.35rem">{{ s.message }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% if show_rows and selected.rejected_rows %}
+  <h3 style="margin-top:1.25rem">Rejected rows</h3>
+  <div class="table-wrap"><table class="responsive">
+    <thead><tr><th class="num">CSV line</th><th>Stage</th><th>Reason</th><th>Row</th></tr></thead>
+    <tbody>{% for r in selected.rejected_rows %}
+      <tr><td data-label="CSV line" class="num">{{ r.row_number }}</td><td data-label="Stage">{{ r.stage }}</td>
+        <td data-label="Reason">{{ r.reason }}</td>
+        <td data-label="Row" class="small mono">{{ r.raw.full_name or '(blank)' }} · {{ r.raw.email or '(blank)' }} · {{ r.raw.attended_minutes }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% elif selected.rejected_rows and not show_rows %}
+  <p class="muted small">{{ selected.rejected }} row(s) were rejected. Sign in as this seminar's organizer to see them.</p>
+  {% endif %}
+</section>
+{% else %}
+<div class="empty" style="margin-top:1.5rem">No pipeline runs yet.</div>
+{% endif %}
+
+{% if runs %}
+<section style="margin-top:1.5rem">
+  <h2>{{ 'Your recent runs' if current_user and current_user.role == 'organizer' else 'Recent runs' }}</h2>
+  <div class="table-wrap"><table class="responsive">
+    <thead><tr><th>Run</th><th>Seminar</th><th>File</th><th>Status</th><th class="num">In</th><th class="num">Stored</th><th class="num">Rejected</th></tr></thead>
+    <tbody>{% for r in runs %}
+      <tr><td data-label="Run"><a href="{{ url_for('pages.pipeline_page', run=r.id) }}">#{{ r.id }}</a></td>
+        <td data-label="Seminar">{{ r.title or '—' }}</td><td data-label="File" class="small">{{ r.source_file }}</td>
+        <td data-label="Status"><span class="badge {{ 'badge-ok' if r.status == 'done' else 'badge-bad' }}">{{ r.status }}</span></td>
+        <td data-label="In" class="num">{{ r.records_in }}</td><td data-label="Stored" class="num">{{ r.records_out }}</td><td data-label="Rejected" class="num">{{ r.rejected }}</td></tr>
+    {% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
+</script>
+{% endblock %}

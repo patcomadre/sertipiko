@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Your seminars</h1>
+    <p class="muted">{{ current_user.organization or current_user.full_name }}</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('pages.seminar_new') }}">+ New seminar</a>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="label">Seminars</div><div class="value">{{ totals.seminars }}</div></div>
+  <div class="stat"><div class="label">Attendees</div><div class="value">{{ totals.attendees }}</div></div>
+  <div class="stat"><div class="label">Certificates issued</div><div class="value">{{ totals.certificates }}</div></div>
+  <div class="stat {% if totals.failed %}alert{% endif %}"><div class="label">On resend list</div><div class="value">{{ totals.failed }}</div></div>
+</div>
+
+{% if seminars %}
+<div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Seminar</th><th>Date</th><th class="num">Attendees</th><th class="num">Certificates</th><th>Fee</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for s in seminars %}
+      <tr>
+        <td data-label="Seminar"><a href="{{ url_for('pages.seminar_detail', seminar_id=s.id) }}"><strong>{{ s.title }}</strong></a><br><span class="muted small">{{ s.venue or 'No venue' }}</span></td>
+        <td data-label="Date">{{ s.event_date }}</td>
+        <td data-label="Attendees" class="num">{{ s.attendee_count }}</td>
+        <td data-label="Certificates" class="num">{{ s.certificate_count }}</td>
+        <td data-label="Fee">{{ s.fee|peso if s.fee else 'Free' }}</td>
+        <td data-label=""><a class="btn btn-sm" href="{{ url_for('pages.seminar_detail', seminar_id=s.id) }}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">
+  <p><strong>No seminars yet.</strong></p>
+  <p>Create your first seminar, then import its attendance sheet.</p>
+  <a class="btn btn-primary" href="{{ url_for('pages.seminar_new') }}">Create a seminar</a>
+</div>
+{% endif %}
+{% endblock %}

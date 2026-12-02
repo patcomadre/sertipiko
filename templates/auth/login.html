@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card" style="max-width:440px;margin:1rem auto">
+  <h1>Sign in</h1>
+  {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" novalidate>
+    {{ csrf() }}
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" required autofocus>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn-primary" type="submit" style="width:100%">Sign in</button>
+  </form>
+  <p class="small muted" style="margin-top:1rem">No account yet? <a href="{{ url_for('auth.register') }}">Create one</a>.</p>
+  <details class="small">
+    <summary>Demo accounts (sample data only)</summary>
+    <p class="muted">organizer01@sertipiko.test · Organizer#2026<br>participant01@sertipiko.test · Participant#2026</p>
+  </details>
+</div>
+{% endblock %}

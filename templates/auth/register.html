@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, csrf %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:1rem auto">
+  <h1>Create an account</h1>
+  {% if errors %}<div class="flash flash-error" role="alert">Please fix the highlighted fields.</div>{% endif %}
+  <form method="post" novalidate>
+    {{ csrf() }}
+    <fieldset class="field" style="border:0;padding:0;margin:0 0 1rem">
+      <legend class="label">I am a…</legend>
+      <div class="choice">
+        <label><input type="radio" name="role" value="organizer" {% if form.get('role') == 'organizer' %}checked{% endif %}>
+          <span><strong>Organizer</strong><br><span class="muted small">I run seminars and issue certificates.</span></span></label>
+        <label><input type="radio" name="role" value="participant" {% if form.get('role', 'participant') == 'participant' %}checked{% endif %}>
+          <span><strong>Participant</strong><br><span class="muted small">I attend seminars and collect certificates.</span></span></label>
+      </div>
+      {% if errors.get('role') %}<div class="error-text">{{ errors.role }}</div>{% endif %}
+    </fieldset>
+    {{ field('full_name', 'Full name', form, errors, required=true, hint='Exactly as it should appear on certificates.', attrs='autocomplete="name"') }}
+    {{ field('email', 'Email', form, errors, type='email', required=true, hint='Certificates for this email will show on your dashboard.', attrs='autocomplete="email"') }}
+    {{ field('organization', 'School or organization', form, errors, hint='Optional.') }}
+    <div class="row">
+      {{ field('password', 'Password', {}, errors, type='password', required=true, hint='At least 8 characters.', attrs='autocomplete="new-password" minlength="8"') }}
+      {{ field('confirm_password', 'Confirm password', {}, errors, type='password', required=true, attrs='autocomplete="new-password"') }}
+    </div>
+    <button class="btn btn-primary" type="submit">Create account</button>
+  </form>
+  <p class="small muted" style="margin-top:1rem">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>.</p>
+</div>
+{% endblock %}

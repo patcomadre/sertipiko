@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}My certificates{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>My certificates</h1>
+    <p class="muted">Seminars registered to {{ current_user.email }}</p>
+  </div>
+  <a class="btn" href="{{ url_for('pages.seminars') }}">Find seminars</a>
+</div>
+
+{% set earned = registrations|selectattr('code')|list %}
+{% set unpaid = registrations|selectattr('payment_status', 'equalto', 'unpaid')|list %}
+<div class="stats">
+  <div class="stat"><div class="label">Seminars joined</div><div class="value">{{ registrations|length }}</div></div>
+  <div class="stat"><div class="label">Certificates earned</div><div class="value">{{ earned|length }}</div></div>
+  <div class="stat"><div class="label">Fees to pay</div><div class="value">{{ unpaid|length }}</div></div>
+</div>
+
+{% if registrations %}
+<div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Seminar</th><th>Date</th><th>Attendance</th><th>Certificate</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for r in registrations %}
+      <tr>
+        <td data-label="Seminar"><a href="{{ url_for('pages.seminar_detail', seminar_id=r.seminar_id) }}">{{ r.title }}</a></td>
+        <td data-label="Date">{{ r.event_date }}</td>
+        <td data-label="Attendance">
+          {% if r.attended_minutes %}{{ r.attended_minutes }} of {{ r.duration_minutes }} min{% else %}<span class="muted">not recorded yet</span>{% endif %}
+        </td>
+        <td data-label="Certificate">
+          {% if r.code %}<span class="badge badge-ok">issued</span> <span class="mono small">{{ r.code }}</span>
+          {% elif r.payment_status == 'unpaid' %}<span class="badge badge-warn">fee unpaid</span>
+          {% elif r.attended_minutes %}<span class="badge">below {{ r.min_attendance_pct }}%</span>
+          {% else %}<span class="badge">pending</span>{% endif %}
+        </td>
+        <td data-label="">
+          {% if r.code %}
+            <a class="btn btn-sm btn-primary" href="{{ url_for('pages.certificate_pdf', code=r.code) }}">View PDF</a>
+          {% elif r.payment_status == 'unpaid' %}
+            <form method="post" action="{{ url_for('pages.pay', attendee_id=r.id) }}" data-busy="Opening Xendit…">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-primary" type="submit">Pay {{ r.fee|peso }}</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if unpaid %}
+  <p class="notice" style="margin-top:1rem"><strong>Test mode.</strong> Online payment uses Xendit's test environment: no real money moves. Never enter a real card number.</p>
+{% endif %}
+{% else %}
+<div class="empty">
+  <p><strong>No seminars yet.</strong></p>
+  <p>When an organizer imports an attendance sheet with your email, your certificate shows up here.</p>
+  <a class="btn btn-primary" href="{{ url_for('pages.seminars') }}">Browse seminars</a>
+</div>
+{% endif %}
+
+{% if payments %}
+<h2 style="margin-top:2rem">My payments</h2>
+<div class="table-wrap">
+  <table class="responsive">
+    <thead><tr><th>Started</th><th>Seminar</th><th class="num">Amount</th><th>Status</th><th>Paid with</th><th>Reference</th></tr></thead>
+    <tbody>
+    {% for p in payments %}
+      <tr>
+        <td data-label="Started">{{ p.created_at[:10] }}</td>
+        <td data-label="Seminar">{{ p.title }}</td>
+        <td data-label="Amount" class="num">{{ p.amount|peso }}</td>
+        <td data-label="Status"><span class="badge {{ 'badge-ok' if p.status == 'paid' else 'badge-warn' }}">{{ p.status }}</span></td>
+        <td data-label="Paid with">{{ p.method or '—' }}</td>
+        <td data-label="Reference" class="mono small">{{ p.reference or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

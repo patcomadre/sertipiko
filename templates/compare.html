@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}AI slop vs. engineered{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>AI slop vs. engineered</h1>
+  <p class="muted">The first AI draft we accepted without review, next to the version we designed, reviewed and tested.</p></div></div>
+
+<h2>Main screen</h2>
+{% for size in ('desktop', 'phone') %}
+<div class="compare-grid" style="margin-bottom:1rem">
+  {% for kind, label in (('slop', 'Before: unreviewed AI output'), ('engineered', 'After: engineered')) %}
+  <figure class="shot" style="margin:0">
+    <figcaption>{{ label }} · {{ size }}</figcaption>
+    {% if shots[kind ~ '-' ~ size] %}
+      <img src="{{ url_for('static', filename='compare/' ~ kind ~ '-' ~ size ~ '.png') }}" alt="{{ label }}, {{ size }} screenshot of the main screen" loading="lazy">
+    {% else %}
+      <div class="placeholder">Add <code>static/compare/{{ kind }}-{{ size }}.png</code></div>
+    {% endif %}
+  </figure>
+  {% endfor %}
+</div>
+{% endfor %}
+
+<h2 style="margin-top:2rem">Feature: the Clean stage</h2>
+<p class="muted">The unreviewed version lives in <code>ai-slop/slop_clean.py</code> (never deployed). Our tests were run against both; see <code>ai-slop/README.md</code>.</p>
+<div class="table-wrap"><table class="responsive">
+  <thead><tr><th>Aspect</th><th>AI slop</th><th>Engineered</th></tr></thead>
+  <tbody>
+    <tr><td data-label="Aspect">Code structure</td><td data-label="AI slop">One 60-line function reads, validates, cleans and saves</td><td data-label="Engineered">One class per stage; PipelineStage base with run()</td></tr>
+    <tr><td data-label="Aspect">Readability</td><td data-label="AI slop">Nested ifs, magic numbers, vague names</td><td data-label="Engineered">Small named functions, docstrings, constants</td></tr>
+    <tr><td data-label="Aspect">Validation</td><td data-label="AI slop">Only checks that email contains “@”</td><td data-label="Engineered">Validator classes: required, name, email pattern, minutes 0..duration</td></tr>
+    <tr><td data-label="Aspect">Error handling</td><td data-label="AI slop">Bare <code>except: pass</code> silently drops rows</td><td data-label="Engineered">Custom exceptions; each bad row kept with its reason</td></tr>
+    <tr><td data-label="Aspect">Security</td><td data-label="AI slop">SQL built with f-strings; secret key in code</td><td data-label="Engineered">? placeholders, secrets in .env, CSRF tokens, hashed passwords</td></tr>
+    <tr><td data-label="Aspect">Accessibility</td><td data-label="AI slop">Low-contrast gradient, no labels, no focus styles</td><td data-label="Engineered">Labels, focus rings, error text tied to inputs, skip link</td></tr>
+    <tr><td data-label="Aspect">Responsiveness</td><td data-label="AI slop">Fixed 1200px table, scrolls sideways on phones</td><td data-label="Engineered">Tables turn into cards under 640px; menu collapses</td></tr>
+    <tr><td data-label="Aspect">Performance</td><td data-label="AI slop">Duplicate check with a list (O(n²)); one DB commit per row</td><td data-label="Engineered">Set lookups; one transaction per import</td></tr>
+    <tr><td data-label="Aspect">Tests</td><td data-label="AI slop">None; passes 0 of our 9 Clean/Validate checks (<code>python ai-slop/run_slop_tests.py</code>)</td><td data-label="Engineered">All tests pass (<code>python -m unittest discover -s tests -v</code>)</td></tr>
+    <tr><td data-label="Aspect">Documentation</td><td data-label="AI slop">None</td><td data-label="Engineered">README, pipeline.md, architecture page, endpoint table</td></tr>
+  </tbody>
+</table></div>
+{% endblock %}

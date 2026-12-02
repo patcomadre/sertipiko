@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, csrf %}
+{% block title %}{{ 'Edit seminar' if seminar else 'New seminar' }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:720px;margin:0 auto">
+  <h1>{{ 'Edit seminar' if seminar else 'New seminar' }}</h1>
+  {% if errors %}<div class="flash flash-error" role="alert">Please fix the highlighted field.</div>{% endif %}
+  <form method="post" novalidate>
+    {{ csrf() }}
+    {{ field('title', 'Title', form, errors, required=true, attrs='maxlength="150"') }}
+    <div class="row">
+      {{ field('speaker', 'Speaker', form, errors) }}
+      {{ field('venue', 'Venue or platform', form, errors, hint='For example: PSU Urdaneta AVR, or Zoom') }}
+    </div>
+    <div class="row">
+      {{ field('event_date', 'Event date', form, errors, type='date', required=true) }}
+      {{ field('duration_minutes', 'Duration (minutes)', form, errors, type='number', required=true, attrs='min="1" max="1440" inputmode="numeric"') }}
+    </div>
+    <div class="row">
+      {{ field('min_attendance_pct', 'Minimum attendance for a certificate (%)', form, errors, type='number', required=true, attrs='min="1" max="100"', hint='80 means an attendee must stay for 80% of the duration.') }}
+      {{ field('fee', 'Fee in pesos', form, errors, type='number', attrs='min="0" step="0.01"', hint='0 for a free seminar. Paid seminars issue certificates after payment.') }}
+    </div>
+    {% if seminar %}<p class="notice small">Changing the duration or minimum attendance re-checks every attendee's certificate.</p>{% endif %}
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">{{ 'Save changes' if seminar else 'Create seminar' }}</button>
+      <a class="btn" href="{{ url_for('pages.seminar_detail', seminar_id=seminar.id) if seminar else url_for('pages.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, delivery_badge %}
+{% block title %}{{ seminar.title }}{% endblock %}
+{% block content %}
+{% set required = (seminar.duration_minutes * seminar.min_attendance_pct + 99) // 100 %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin:0"><a href="{{ url_for('pages.dashboard') }}">← All seminars</a></p>
+    <h1>{{ seminar.title }}</h1>
+    <p class="muted">{{ seminar.event_date }} · {{ seminar.venue or 'No venue' }} · {{ seminar.speaker or 'No speaker' }} · {{ seminar.fee|peso if seminar.fee else 'Free' }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('pages.template_edit', seminar_id=seminar.id) }}">Certificate template</a>
+    <a class="btn" href="{{ url_for('pages.seminar_edit', seminar_id=seminar.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('pages.seminar_delete', seminar_id=seminar.id) }}"
+          data-confirm="Delete this seminar with all {{ attendees|length }} attendees and their certificates? This cannot be undone.">
+      {{ csrf() }}<button class="btn btn-danger" type="submit">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="label">Attendees</div><div class="value">{{ attendees|length }}</div></div>
+  <div class="stat"><div class="label">Certificates</div><div class="value">{{ seminar.certificate_count }}</div></div>
+  <div class="stat"><div class="label">Needed for a certificate</div><div class="value">{{ required }}<span class="small muted"> / {{ seminar.duration_minutes }} min</span></div></div>
+  <div class="stat {% if resend %}alert{% endif %}"><div class="label">Resend list</div><div class="value">{{ resend|length }}</div></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card" aria-labelledby="import-title">
+    <h2 id="import-title">1. Import attendance</h2>
+    <p class="muted small">CSV columns: <code>full_name, email, attended_minutes</code> (optional <code>affiliation</code>). Re-importing updates existing attendees by email.</p>
+    <form method="post" action="{{ url_for('pages.import_csv', seminar_id=seminar.id) }}" enctype="multipart/form-data" data-busy="Running pipeline…">
+      {{ csrf() }}
+      <div class="field">
+        <label for="csv_file">Attendance CSV</label>
+        <input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required>
+      </div>
+      <div class="field"><label style="font-weight:400"><input type="checkbox" name="render_pdfs" value="1"> Also render all PDFs now (slower; otherwise they render on first download)</label></div>
+      <button class="btn btn-primary" type="submit">Run import pipeline</button>
+    </form>
+    <p class="small" style="margin-top:.75rem"><a href="{{ url_for('static', filename='sample_attendance.csv') }}" download>Download a sample CSV</a></p>
+  </section>
+
+  <section class="card" id="delivery" aria-labelledby="send-title">
+    <h2 id="send-title">2. Send certificates</h2>
+    <p class="muted small">
+      {% if email_mode == 'simulated' %}<span class="badge badge-info">Simulated email</span> No email API key is set, so messages are written to the server outbox. Addresses ending in <code>.invalid</code> fail on purpose.
+      {% else %}<span class="badge badge-ok">Brevo email</span> Certificates are emailed as PDF attachments.{% endif %}
+    </p>
+    <div class="actions">
+      <form method="post" action="{{ url_for('pages.send_certificates', seminar_id=seminar.id) }}" data-busy="Sending…">
+        {{ csrf() }}<input type="hidden" name="mode" value="all">
+        <button class="btn btn-primary" type="submit" {% if not undelivered %}disabled{% endif %}>Email {{ undelivered }} unsent</button>
+      </form>
+      <form method="post" action="{{ url_for('pages.send_certificates', seminar_id=seminar.id) }}" data-busy="Resending…">
+        {{ csrf() }}<input type="hidden" name="mode" value="failed">
+        <button class="btn" type="submit" {% if not resend %}disabled{% endif %}>Retry {{ resend|length }} failed</button>
+      </form>
+      <a class="btn" href="{{ url_for('pages.certificates_zip', seminar_id=seminar.id) }}">Download all (ZIP)</a>
+    </div>
+    {% if resend %}
+      <h3 style="margin-top:1rem">Resend list</h3>
+      <ul class="small" style="padding-left:1.1rem">
+        {% for c in resend %}
+          <li>{{ c.full_name }} · <span class="mono">{{ c.email }}</span>
+            <a href="{{ url_for('pages.attendee_edit', attendee_id=c.attendee_id) }}">fix email</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</div>
+
+<section style="margin-top:1.5rem" id="attendees" aria-labelledby="att-title">
+  <div class="card-head"><h2 id="att-title">Attendees</h2>
+    <span class="muted small">{{ seminar.certificate_count }} of {{ attendees|length }} earned a certificate</span></div>
+  {% if attendees %}
+  <div class="table-wrap">
+    <table class="responsive">
+      <thead><tr><th>Name</th><th>Email</th><th class="num">Minutes</th><th>Fee</th><th>Certificate</th><th>Email status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for a in attendees %}
+        <tr>
+          <td data-label="Name"><strong>{{ a.full_name }}</strong>{% if a.affiliation %}<br><span class="muted small">{{ a.affiliation }}</span>{% endif %}</td>
+          <td data-label="Email" class="small">{{ a.email }}</td>
+          <td data-label="Minutes" class="num">{{ a.attended_minutes }}</td>
+          <td data-label="Fee">{% if a.payment_status == 'unpaid' %}<span class="badge badge-warn">unpaid</span>{% elif a.payment_status == 'paid' %}<span class="badge badge-ok">paid</span>{% else %}<span class="muted small">free</span>{% endif %}</td>
+          <td data-label="Certificate">
+            {% if a.code %}<a class="mono small" href="{{ url_for('pages.certificate_pdf', code=a.code) }}">{{ a.code }}</a>
+            {% elif a.attended_minutes < required %}<span class="badge">below {{ seminar.min_attendance_pct }}%</span>
+            {% else %}<span class="badge badge-warn">waiting for fee</span>{% endif %}
+          </td>
+          <td data-label="Email status">{% if a.code %}{{ delivery_badge(a.delivery_status) }}{% else %}<span class="muted small">—</span>{% endif %}</td>
+          <td data-label="">
+            <div class="actions">
+              <a class="btn btn-sm" href="{{ url_for('pages.attendee_edit', attendee_id=a.id) }}">Edit</a>
+              {% if a.code %}
+              <form method="post" action="{{ url_for('pages.resend_one', code=a.code) }}" data-busy="…">{{ csrf() }}<button class="btn btn-sm" type="submit">{{ 'Resend' if a.delivery_status else 'Send' }}</button></form>
+              {% endif %}
+              <form method="post" action="{{ url_for('pages.attendee_delete', attendee_id=a.id) }}" data-confirm="Remove {{ a.full_name }} and their certificate?">{{ csrf() }}<button class="btn btn-sm btn-danger" type="submit">Remove</button></form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty">No attendees yet. Import the attendance CSV above, or add one person below.</div>
+  {% endif %}
+
+  <details class="card" style="margin-top:1rem">
+    <summary>Add one attendee by hand</summary>
+    <form method="post" action="{{ url_for('pages.attendee_add', seminar_id=seminar.id) }}" style="margin-top:1rem">
+      {{ csrf() }}
+      <div class="row">
+        <div class="field"><label for="a-name">Full name</label><input id="a-name" name="full_name" required></div>
+        <div class="field"><label for="a-email">Email</label><input id="a-email" name="email" type="email" required></div>
+        <div class="field"><label for="a-min">Minutes attended</label><input id="a-min" name="attended_minutes" type="number" min="0" max="{{ seminar.duration_minutes }}" required></div>
+        <div class="field"><label for="a-aff">Affiliation</label><input id="a-aff" name="affiliation"></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Add attendee</button>
+    </form>
+  </details>
+</section>
+
+<div class="grid grid-2" style="margin-top:1.5rem">
+  <section class="card" aria-labelledby="log-title">
+    <h2 id="log-title">Delivery log</h2>
+    {% if deliveries %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>When (UTC)</th><th>To</th><th>Status</th><th class="num">Try</th></tr></thead>
+        <tbody>{% for d in deliveries[:15] %}
+          <tr title="{{ d.message }}"><td class="small">{{ d.attempted_at[5:16] }}</td><td class="small">{{ d.recipient }}</td><td>{{ delivery_badge(d.status) }}</td><td class="num">{{ d.attempt_no }}</td></tr>
+        {% endfor %}</tbody></table></div>
+    {% else %}<p class="muted">No emails sent yet.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="runs-title">
+    <h2 id="runs-title">Recent imports</h2>
+    {% if runs %}
+      <ul style="padding-left:1.1rem;margin:0">
+      {% for r in runs %}
+        <li><a href="{{ url_for('pages.pipeline_page', run=r.id) }}">Run #{{ r.id }}</a> · {{ r.source_file }} ·
+          <span class="badge {{ 'badge-ok' if r.status == 'done' else 'badge-bad' }}">{{ r.status }}</span>
+          <span class="small muted">{{ r.records_out }} stored, {{ r.rejected }} rejected</span></li>
+      {% endfor %}
+      </ul>
+    {% else %}<p class="muted">No imports yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

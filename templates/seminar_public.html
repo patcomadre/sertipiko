@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ seminar.title }}{% endblock %}
+{% block content %}
+<article class="card" style="max-width:720px;margin:0 auto">
+  <p class="small" style="margin:0"><a href="{{ url_for('pages.seminars') }}">← All seminars</a></p>
+  <h1>{{ seminar.title }}</h1>
+  <dl class="facts" style="margin-bottom:1.25rem">
+    <dt>Date</dt><dd>{{ seminar.event_date }}</dd>
+    <dt>Speaker</dt><dd>{{ seminar.speaker or '—' }}</dd>
+    <dt>Venue</dt><dd>{{ seminar.venue or '—' }}</dd>
+    <dt>Length</dt><dd>{{ seminar.duration_minutes }} minutes</dd>
+    <dt>Certificate rule</dt><dd>Stay for at least {{ seminar.min_attendance_pct }}% ({{ (seminar.duration_minutes * seminar.min_attendance_pct + 99) // 100 }} minutes)</dd>
+    <dt>Fee</dt><dd>{{ seminar.fee|peso if seminar.fee else 'Free' }}</dd>
+    <dt>Organizer</dt><dd>{{ seminar.organizer_org or seminar.organizer_name }}</dd>
+  </dl>
+
+  {% if not current_user %}
+    <p><a class="btn btn-primary" href="{{ url_for('auth.login', next=request.path) }}">Sign in to register</a></p>
+  {% elif current_user.role == 'organizer' %}
+    <p class="muted">You are signed in as an organizer. Only the seminar's own organizer can manage it.</p>
+  {% elif joined %}
+    <div class="flash flash-success" role="status">You are registered.
+      {% if joined.code %}Your certificate: <a href="{{ url_for('pages.certificate_pdf', code=joined.code) }}">{{ joined.code }}</a>{% endif %}</div>
+    {% if joined.payment_status == 'unpaid' %}
+      {% if payments_on %}
+        <form method="post" action="{{ url_for('pages.pay', attendee_id=joined.id) }}" data-busy="Opening Xendit…">
+          {{ csrf() }}<button class="btn btn-primary" type="submit">Pay {{ seminar.fee|peso }} online</button>
+        </form>
+        <p class="notice small" style="margin-top:.75rem"><strong>Test mode.</strong> Xendit's test environment: no real money moves. Never enter a real card number.</p>
+      {% else %}
+        <p class="notice small">Online payment is switched off on this server. Pay the organizer at the venue; they will mark you as paid.</p>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <form method="post" action="{{ url_for('pages.join', seminar_id=seminar.id) }}">
+      {{ csrf() }}<button class="btn btn-primary" type="submit">Register for this seminar</button>
+    </form>
+    <p class="muted small" style="margin-top:.5rem">Your certificate will use the name on your account: <strong>{{ current_user.full_name }}</strong>.</p>
+  {% endif %}
+</article>
+{% endblock %}

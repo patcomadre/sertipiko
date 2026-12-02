@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Seminar certificates, done in one batch{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Certificates for every attendee, without typing them one by one.</h1>
+    <p class="lead">Import your attendance sheet, and Sertipiko checks who stayed long enough, fills in each certificate, emails it as a PDF, and gives it a code anyone can verify.</p>
+    <div class="actions">
+      {% if current_user %}
+        <a class="btn btn-primary" href="{{ url_for('pages.dashboard') }}">Go to your dashboard</a>
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('auth.register', role='organizer') }}">I organize seminars</a>
+        <a class="btn" href="{{ url_for('auth.register', role='participant') }}">I attend seminars</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="cert-sample" aria-hidden="true">
+    <div class="small muted">PSU JUNIOR PHILIPPINE COMPUTER SOCIETY</div>
+    <div class="h">Certificate of Participation</div>
+    <div class="small muted">is awarded to</div>
+    <div class="n">Juan dela Cruz</div>
+    <p class="small">for attending <em>Python for Data Cleaning</em>, completing 4 hours of the program.</p>
+    <div class="mono small">CERT-0001-K3M9QX-42</div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="verify-title">
+  <h2 id="verify-title">Check a certificate</h2>
+  <p class="muted">Type the code printed under the QR code, or scan the QR code with your phone.</p>
+  <form class="verify-box" method="get" action="{{ url_for('pages.verify_form') }}">
+    <label class="sr-only" for="code">Certificate code</label>
+    <input id="code" name="code" type="text" placeholder="CERT-0000-XXXXXX-00" autocomplete="off" required>
+    <button class="btn btn-primary" type="submit">Verify</button>
+  </form>
+</section>
+
+<section style="margin-top:2rem" aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <ol class="steps">
+    <li><strong>Create the seminar</strong><br><span class="muted small">Set the duration and the minimum attendance, for example 80%.</span></li>
+    <li><strong>Import the CSV</strong><br><span class="muted small">Bad rows are rejected with a reason; duplicates are dropped.</span></li>
+    <li><strong>Edit the template</strong><br><span class="muted small">Use {name}, {seminar}, {date} and other placeholders.</span></li>
+    <li><strong>Send in one click</strong><br><span class="muted small">Failed emails go to a resend list you can fix and retry.</span></li>
+  </ol>
+  <p class="muted small">So far: {{ stats.seminars }} seminars · {{ stats.certificates }} certificates issued · {{ stats.deliveries }} delivery attempts logged.</p>
+</section>
+{% endblock %}

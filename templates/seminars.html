@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Seminars{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Seminars</h1><p class="muted">Upcoming and past seminars using Sertipiko.</p></div></div>
+{% if seminars %}
+<div class="grid grid-3">
+  {% for s in seminars %}
+  <article class="card">
+    <div class="card-head"><span class="badge">{{ s.event_date }}</span>
+      <span class="small">{{ s.fee|peso if s.fee else 'Free' }}</span></div>
+    <h3><a href="{{ url_for('pages.seminar_detail', seminar_id=s.id) }}">{{ s.title }}</a></h3>
+    <p class="muted small" style="margin:0">{{ s.speaker }}<br>{{ s.venue }} · {{ s.duration_minutes }} min<br>by {{ s.organizer_org or s.organizer_name }}</p>
+  </article>
+  {% endfor %}
+</div>
+{% else %}<div class="empty">No seminars yet.</div>{% endif %}
+{% endblock %}

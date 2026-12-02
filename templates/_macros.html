@@ -1,0 +1,19 @@
+{% macro field(name, label, form, errors, type='text', hint='', required=false, attrs='') -%}
+<div class="field {% if errors.get(name) %}has-error{% endif %}">
+  <label for="f-{{ name }}">{{ label }}{% if required %} <span aria-hidden="true">*</span>{% endif %}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.get(name, '') if form.get(name) is not none else '' }}"
+         {% if required %}required{% endif %} {{ attrs|safe }}
+         {% if errors.get(name) %}aria-invalid="true" aria-describedby="e-{{ name }}"{% elif hint %}aria-describedby="h-{{ name }}"{% endif %}>
+  {% if hint and not errors.get(name) %}<div class="hint" id="h-{{ name }}">{{ hint }}</div>{% endif %}
+  {% if errors.get(name) %}<div class="error-text" id="e-{{ name }}">{{ errors[name] }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro delivery_badge(status) -%}
+  {% if status == 'sent' %}<span class="badge badge-ok">emailed</span>
+  {% elif status == 'simulated' %}<span class="badge badge-info">simulated</span>
+  {% elif status == 'failed' %}<span class="badge badge-bad">failed</span>
+  {% else %}<span class="badge">not sent</span>{% endif %}
+{%- endmacro %}
