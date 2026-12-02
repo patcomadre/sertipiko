@@ -366,7 +366,7 @@ See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Un
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Anthropic) | scaffolding the project structure, first drafts of modules, tests and documentation, which the group then reviewed, ran and edited |
+| Claude Code (Anthropic) | scaffolding the project structure, first drafts of modules, tests and documentation, screenshots, and the GitHub/Render setup; the group reviewed, ran and edited the result |
 | *(add others you used, e.g. Antigravity CLI, Impeccable, UI UX Pro Max)* | *(what for)* |
 
 Every member reviewed the code they present and can explain it without AI help.
@@ -375,6 +375,6 @@ Every member reviewed the code they present and can explain it without AI help.
 
 | Name | GitHub username | Role |
 |---|---|---|
-| *Member 1* | `@username` | Pipeline (acquire, validate, clean, process) and tests |
+| John Patrick Mararac Comadre | [`patcomadre`](https://github.com/patcomadre) | Project lead: repository, deployment, pipeline and tests |
 | *Member 2* | `@username` | Backend: REST API, database, certificates, payments |
 | *Member 3* | `@username` | Frontend pages, PDF template, architecture page, deployment |
