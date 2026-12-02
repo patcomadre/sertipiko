@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sertipiko · System Architecture</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --surface: #fff; --surface-2: #efede6; --ink: #1c1d21; --muted: #5b5e66; --line: #dcd9cf;
+    --brand: #1f4e79;
+    --live: #1d6b3a; --live-bg: #e1f2e6;
+    --inactive: #6b6f78; --inactive-bg: #ececec;
+    --sim: #1f4e79; --sim-bg: #e3ecf5;
+    --planned: #8a5a00; --planned-bg: #fbefd6;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171b; --surface: #1d2025; --surface-2: #262a31; --ink: #eceae4; --muted: #a5a8b0; --line: #353a42;
+      --brand: #8cb8e0;
+      --live: #7fd39b; --live-bg: #1b2e22; --inactive: #b4b7be; --inactive-bg: #2b2e34;
+      --sim: #8cb8e0; --sim-bg: #1f2d3b; --planned: #f0c36a; --planned-bg: #33290f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.55 var(--sans); }
+  .wrap { width: min(1080px, 100% - 2rem); margin: 0 auto; padding: 1.5rem 0 3rem; }
+  h1, h2, h3 { font-family: var(--serif); line-height: 1.2; margin: 0 0 .5rem; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); }
+  h2 { font-size: 1.35rem; margin-top: 2.2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; }
+  p { margin: 0 0 .8rem; }
+  a { color: var(--brand); }
+  code { font-family: var(--mono); font-size: .9em; }
+  .muted { color: var(--muted); }
+  .small { font-size: .86rem; }
+  .back { font-size: .9rem; }
+  header.top { display: grid; gap: 1rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .tag { display: inline-flex; align-items: center; gap: .35rem; padding: .12rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 650; white-space: nowrap; }
+  .tag::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+  .live { color: var(--live); background: var(--live-bg); }
+  .inactive { color: var(--inactive); background: var(--inactive-bg); }
+  .sim { color: var(--sim); background: var(--sim-bg); }
+  .planned { color: var(--planned); background: var(--planned-bg); }
+
+  .layer { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 1rem; }
+  .layer-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+  .layer-head h3 { margin: 0; }
+  .layer-head .n { font-family: var(--mono); color: var(--muted); font-size: .8rem; }
+  .boxes { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .box { border: 1px solid var(--line); border-radius: 9px; padding: .65rem .75rem; background: var(--surface-2); }
+  .box b { display: block; margin-bottom: .2rem; }
+  .box .tag { margin-top: .4rem; }
+  .connector { display: flex; justify-content: center; align-items: center; gap: .6rem; padding: .35rem 0; color: var(--muted); font-size: .82rem; }
+  .connector::before, .connector::after { content: ""; flex: 0 0 1px; height: 22px; background: var(--line); }
+  .connector span { font-family: var(--mono); border: 1px dashed var(--line); border-radius: 6px; padding: .1rem .5rem; background: var(--bg); text-align: center; }
+
+  .deploy { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); counter-reset: d; }
+  .deploy .box { position: relative; padding-top: 1.8rem; }
+  .deploy .box::before { counter-increment: d; content: "Step " counter(d); position: absolute; top: .55rem; left: .75rem; font-size: .72rem; color: var(--muted); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+
+  .pipeline { display: flex; flex-wrap: wrap; gap: .4rem; align-items: stretch; }
+  .stage { flex: 1 1 130px; border: 1px solid var(--line); border-top: 4px solid var(--brand); border-radius: 9px; padding: .6rem; background: var(--surface); }
+  .stage b { display: block; }
+  .stage.reject { border-top-color: #a12a2a; }
+  pre.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; overflow-x: auto; }
+
+  .flows { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .flow { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 1rem; }
+  .flow ol { margin: 0; padding-left: 1.2rem; }
+  .flow li { margin-bottom: .35rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; background: var(--surface); }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: .5rem .6rem; vertical-align: top; }
+  th { background: var(--surface-2); font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="back" href="/">← Back to Sertipiko</a>
+  <div>
+    <h1>Sertipiko · System Architecture</h1>
+    <p>Sertipiko is a Python Flask web app for seminar organizers who would otherwise type and email hundreds of certificates one by one. An organizer imports the attendance CSV; a six-stage pipeline validates and cleans it, decides who stayed long enough, stores attendees in SQLite and issues each eligible attendee a unique, checksummed certificate code. Certificates are mail-merged into PDFs (fpdf2) with a goQR verification code, emailed with a delivery log and a resend list, and can be verified by anyone on a public page. Paid seminars collect fees through Xendit in test mode.</p>
+  </div>
+  <div class="legend" aria-label="Status legend">
+    <span class="tag live">Live: built and running</span>
+    <span class="tag inactive">Inactive: set up, switched on by adding a key</span>
+    <span class="tag sim">Simulated: stand-in used when the real service is off</span>
+    <span class="tag planned">Planned: not built yet</span>
+  </div>
+</header>
+
+<h2>Layered architecture</h2>
+<div class="layer">
+  <div class="layer-head"><h3>1 · Users</h3><span class="n">3 roles</span></div>
+  <div class="boxes">
+    <div class="box"><b>Organizer</b><span class="small muted">Creates seminars, imports attendance CSV, edits the template, sends and resends certificates.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>Participant</b><span class="small muted">Registers for seminars, pays fees, downloads own certificates.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>Verifier (public)</b><span class="small muted">Employer or school that scans the QR code or types a code. No account needed.</span><br><span class="tag live">Live</span></div>
+  </div>
+</div>
+<div class="connector"><span>HTTPS · browser (HTML forms) and REST clients (JSON)</span></div>
+<div class="layer">
+  <div class="layer-head"><h3>2 · Hosting and delivery</h3></div>
+  <div class="boxes">
+    <div class="box"><b>Render free web service</b><span class="small muted"><code>gunicorn "app:create_app()"</code>; sleeps after 15 min idle; no permanent disk, so the app re-seeds an empty database on start.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>GitHub repository</b><span class="small muted">Source, feature branches and pull requests; Render auto-deploys from <code>main</code>.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>jsDelivr CDN</b><span class="small muted">Serves Mermaid.js for the pipeline diagram.</span><br><span class="tag live">Live</span></div>
+  </div>
+</div>
+<div class="connector"><span>HTTP request → WSGI (gunicorn) → Flask</span></div>
+<div class="layer">
+  <div class="layer-head"><h3>3 · Frontend</h3></div>
+  <div class="boxes">
+    <div class="box"><b>Jinja2 pages</b><span class="small muted">Dashboard, seminar workspace, template editor, verify, pipeline, compare. Server-rendered; work without JavaScript.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>static/css/style.css</b><span class="small muted">One stylesheet; light and dark; tables become cards under 640px.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>static/js/app.js</b><span class="small muted">Mobile menu, confirm-before-delete, busy state on slow buttons.</span><br><span class="tag live">Live</span></div>
+  </div>
+</div>
+<div class="connector"><span>Blueprints: auth · pages · api (/api/*, JSON)</span></div>
+<div class="layer">
+  <div class="layer-head"><h3>4 · Backend (Python 3.12+, Flask 3)</h3></div>
+  <div class="boxes">
+    <div class="box"><b>app.py · web/</b><span class="small muted">App factory, sign-in sessions, CSRF tokens, role checks, error pages, REST API with one error format.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>pipeline/</b><span class="small muted">Acquire → Validate → Clean → Process → Store → Generate. Each stage is a <code>PipelineStage</code> subclass.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>models/</b><span class="small muted"><code>User</code> → <code>Organizer</code>, <code>Participant</code>; <code>Seminar</code>, <code>Attendee</code>, <code>Certificate</code>.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>services/</b><span class="small muted">repository (SQL), certificate_codes, template_renderer, pdf_renderer, certificate_service, qr_service, email_service, payment_service.</span><br><span class="tag live">Live</span></div>
+  </div>
+</div>
+<div class="connector"><span>SQL with ? placeholders · file read/write</span></div>
+<div class="layer">
+  <div class="layer-head"><h3>5 · Data</h3><span class="n">SQLite · 9 tables</span></div>
+  <div class="boxes">
+    <div class="box"><b>users · seminars · certificate_templates</b><span class="small muted">Accounts (hashed passwords), events and their mail-merge templates.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>attendees · certificates</b><span class="small muted">One row per person per seminar; a certificate exists only while the attendee meets the rule (and has paid, for paid seminars).</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>deliveries · payments</b><span class="small muted">Every email attempt (sent, simulated, failed) and every fee payment with its reference.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>pipeline_runs · rejected_rows</b><span class="small muted">Per-stage log of each import and every rejected row with its reason.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>Files in data/</b><span class="small muted">Raw CSVs, generated PDFs, QR cache, <code>pipeline_log.jsonl</code>, rejected-row CSV reports, simulated outbox.</span><br><span class="tag live">Live</span></div>
+  </div>
+</div>
+<div class="connector"><span>HTTPS · requests with 5–10 s timeouts · keys only on the server</span></div>
+<div class="layer">
+  <div class="layer-head"><h3>6 · External APIs and payment provider</h3></div>
+  <div class="boxes">
+    <div class="box"><b>goQR (api.qrserver.com)</b><span class="small muted">QR image of each certificate's verify URL. Keyless; cached on disk and in memory; if it fails, the PDF shows the code instead.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>Brevo transactional email</b><span class="small muted">Sends the PDF as an attachment. Turned on by <code>EMAIL_API_KEY</code> + <code>EMAIL_SENDER</code>.</span><br><span class="tag inactive">Inactive</span> <span class="tag sim">Simulated outbox until then</span></div>
+    <div class="box"><b>Xendit invoices (test mode)</b><span class="small muted">Hosted checkout for seminar fees (GCash, Maya, cards). Turned on by a <code>xnd_development_</code> key; webhook verified by callback token, then re-checked with Xendit.</span><br><span class="tag inactive">Inactive</span></div>
+  </div>
+</div>
+
+<h2>Build and deployment pipeline</h2>
+<div class="deploy">
+  <div class="box"><b>Local development</b><span class="small muted"><code>python -m venv .venv</code>, <code>pip install -r requirements.txt</code>, <code>python app.py</code></span><br><span class="tag live">Live</span></div>
+  <div class="box"><b>Unit tests</b><span class="small muted"><code>python -m unittest discover -s tests -v</code>; external APIs mocked</span><br><span class="tag live">Live</span></div>
+  <div class="box"><b>GitHub</b><span class="small muted">Feature branch → pull request → review → merge to <code>main</code></span><br><span class="tag live">Live</span></div>
+  <div class="box"><b>Render build</b><span class="small muted"><code>pip install -r requirements.txt</code> (from <code>render.yaml</code>)</span><br><span class="tag live">Live</span></div>
+  <div class="box"><b>Start and seed</b><span class="small muted"><code>gunicorn "app:create_app()"</code>; empty database is seeded automatically</span><br><span class="tag live">Live</span></div>
+  <div class="box"><b>Live URL</b><span class="small muted">https://&lt;your-service&gt;.onrender.com (put it in the README)</span><br><span class="tag live">Live</span></div>
+</div>
+
+<h2>Processing pipeline</h2>
+<pre class="mermaid">
+flowchart LR
+  A["1 Acquire: CSV upload"] --> B["2 Validate"]
+  B -->|invalid| X["rejected_rows + CSV report"]
+  B -->|valid| C["3 Clean: trim, title-case, dedupe"]
+  C -->|duplicate| X
+  C --> D["4 Process: attendance %, eligible?"]
+  D --> E[("5 Store: SQLite + codes")]
+  E --> F["6 Generate: PDF + goQR"]
+  F --> G["Serve: /api, dashboard, /verify"]
+  G --> H["Deliver: Brevo + delivery log"]
+</pre>
+<div class="pipeline" aria-label="Pipeline stages (text version)">
+  <div class="stage"><b>1 Acquire</b><span class="small muted">CSV text → list of dict rows; header aliases; line numbers kept</span></div>
+  <div class="stage"><b>2 Validate</b><span class="small muted">Validator classes; bad rows saved with reason</span></div>
+  <div class="stage"><b>3 Clean</b><span class="small muted">Names, emails, ints; set-based duplicate check</span></div>
+  <div class="stage"><b>4 Process</b><span class="small muted">Attendance %, rounded-up minimum, eligibility</span></div>
+  <div class="stage"><b>5 Store</b><span class="small muted">Upsert attendees; issue/withdraw codes in one transaction</span></div>
+  <div class="stage"><b>6 Generate</b><span class="small muted">Batch PDFs (optional; otherwise rendered on download)</span></div>
+</div>
+<p class="small muted" style="margin-top:.6rem">Every run writes <code>pipeline_runs</code> (records in/out, seconds, status per stage), <code>rejected_rows</code>, a line in <code>data/processed/pipeline_log.jsonl</code> and a rejected-rows CSV. The in-app <a href="/pipeline">Pipeline page</a> shows the last run. CLI: <code>python -m pipeline.run --seminar 1</code>.</p>
+
+<h2>Key runtime flows</h2>
+<div class="flows">
+  <div class="flow">
+    <h3>A · Importing attendance and issuing certificates</h3>
+    <ol>
+      <li>The organizer uploads a CSV on the seminar page (POST <code>/seminars/&lt;id&gt;/import</code> with a CSRF token).</li>
+      <li>The route checks ownership and the file type, then decodes UTF-8 or Excel's cp1252.</li>
+      <li><code>run_pipeline()</code> runs the six stages. Invalid and duplicate rows go to <code>ctx.rejected</code> with a reason.</li>
+      <li>Store upserts each attendee by (seminar, email) and calls <code>sync_certificate()</code>: it issues a new <code>CERT-…</code> code if eligible (and paid), or withdraws one that is no longer valid.</li>
+      <li>The run and rejected rows are saved; the organizer is redirected to the Pipeline page for that run.</li>
+    </ol>
+  </div>
+  <div class="flow">
+    <h3>B · Emailing certificates and the resend list</h3>
+    <ol>
+      <li>The organizer presses <em>Email unsent</em>.</li>
+      <li>For each certificate with no delivery yet, <code>get_pdf()</code> loads the saved PDF or renders it (template + goQR).</li>
+      <li><code>build_sender()</code> picks Brevo when a key is set, or the simulated outbox otherwise; both share <code>EmailSender.send()</code>.</li>
+      <li>Every attempt is written to <code>deliveries</code>. A failure is logged and the batch continues.</li>
+      <li>Certificates whose last attempt failed appear on the resend list; the organizer fixes the email and presses Resend.</li>
+    </ol>
+  </div>
+  <div class="flow">
+    <h3>C · Paying a seminar fee (Xendit test mode)</h3>
+    <ol>
+      <li>The participant presses <em>Pay</em>. The server reads the fee from the database (never from the browser).</li>
+      <li><code>XenditGateway.create_invoice()</code> creates a test invoice; a <code>payments</code> row is saved as pending.</li>
+      <li>The participant pays on Xendit's hosted checkout, so card and e-wallet details never reach our server.</li>
+      <li>Xendit calls <code>POST /api/payments/xendit/webhook</code>. The callback token is compared in constant time, then the server asks Xendit for the invoice status itself.</li>
+      <li>Only a PAID/SETTLED status marks the fee paid, which issues the certificate if attendance qualifies.</li>
+    </ol>
+  </div>
+  <div class="flow">
+    <h3>D · Verifying a certificate</h3>
+    <ol>
+      <li>A verifier scans the QR code (it opens <code>/verify/&lt;code&gt;</code>) or types the code.</li>
+      <li><code>validate_code()</code> rejects bad formats and wrong check digits before touching the database.</li>
+      <li>A valid format is looked up; the page shows the name, seminar, date, organizer and attendance, but never the email.</li>
+      <li>The same check is available as JSON at <code>GET /api/certificates/&lt;code&gt;</code>.</li>
+    </ol>
+  </div>
+</div>
+
+<h2>Legend and what is not built yet</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Status</th><th>Meaning in this system</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag live">Live</span></td><td>Built, tested and running on the deployed URL.</td></tr>
+    <tr><td><span class="tag inactive">Inactive</span></td><td>Code and tests exist; switched on by adding a key in Render's environment (Brevo, Xendit).</td></tr>
+    <tr><td><span class="tag sim">Simulated</span></td><td>Email delivery writes to a server outbox when Brevo is off. Addresses on <code>.invalid</code> domains fail on purpose to demonstrate the resend list.</td></tr>
+    <tr><td><span class="tag planned">Planned</span></td><td>Logo and signature image upload on templates; revoking a certificate with a reason shown on the verify page; a hosted PostgreSQL database so data survives Render restarts; background queue for very large email batches.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<footer>Sertipiko · ELEC4 Python case study CS-20 · Pangasinan State University · SY 2026-2027. This page is also in the repository as <code>docs/architecture.html</code>.</footer>
+</div>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
+</script>
+</body>
+</html>

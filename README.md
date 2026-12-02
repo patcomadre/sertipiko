@@ -1,0 +1,379 @@
+# Sertipiko: Seminar Certificate Generator and Mail-Merge Automation
+
+Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to everyone who stayed long enough, then emails them with a delivery log and a resend list.
+
+**Live URL:** `https://<your-service>.onrender.com` *(replace after deploying; also put it in the repo's About box)*
+· ELEC4 Python Case Study **CS-20** · Pangasinan State University · BSIT IV · SY 2026-2027
+
+---
+
+## 1. Project title and live URL
+
+| | |
+|---|---|
+| System | Sertipiko (Filipino for "certificate") |
+| Case study | CS-20 Seminar Certificate Generator and Mail-Merge Automation |
+| Live URL | `https://<your-service>.onrender.com` |
+| Architecture page | `/architecture` on the live site · [`docs/architecture.html`](docs/architecture.html) |
+| Pipeline page | `/pipeline` on the live site · [`docs/pipeline.md`](docs/pipeline.md) |
+
+## 2. Problem statement, objectives and intended users
+
+**Problem.** Organizers of seminars and webinars type and email hundreds of certificates one by one. Names get misspelled, people who left early still receive certificates, emails bounce without anyone noticing, and nobody can check whether a certificate someone shows is real.
+
+**Objectives.**
+1. Import a participant/attendance list from CSV and reject bad rows with a clear reason.
+2. Apply a fair, visible rule (for example "stayed at least 80% of the seminar") to decide who gets a certificate.
+3. Fill a certificate template with placeholders (`{name}`, `{seminar}`, `{date}`, …) and generate all PDFs in one batch.
+4. Give every certificate a unique code and QR code that anyone can verify on a public page.
+5. Email certificates, log every attempt, and keep a resend list for failures.
+6. Collect seminar fees online (Xendit test mode) and issue certificates only after payment.
+
+**Intended users.**
+
+| Role | What they do |
+|---|---|
+| Organizer (seminar organizers, student organizations) | Create seminars, import attendance, edit the template, send and resend certificates, download a ZIP |
+| Participant | Register for seminars, pay fees, view and download their own certificates |
+| Verifier (public, no account) | Scan the QR code or type a code to confirm a certificate is real |
+
+## 3. Features
+
+| Feature | Where |
+|---|---|
+| CSV import through a 6-stage pipeline with rejected-row reasons | Seminar page → *Import attendance*; `/pipeline` |
+| Attendance rule (duration × minimum %) and automatic issue/withdraw of certificates | `models/seminar.py`, `services/repository.py::sync_certificate` |
+| Certificate template editor with placeholders and live PDF preview | Seminar page → *Certificate template* |
+| Batch PDF generation (fpdf2), ZIP download of all certificates | *Download all (ZIP)* |
+| Unique checksummed codes + goQR verification QR on every PDF | `/verify`, `/verify/<code>` |
+| Email delivery (Brevo, or simulated outbox), delivery log, resend list | Seminar page → *Send certificates* |
+| Participant self-registration and Xendit test-mode fee payment | `/seminars/<id>`, participant dashboard |
+| REST API used by tests and REST clients | `/api/*` (section 8) |
+| Light and dark mode, phone layout | all pages |
+
+**Screenshots**
+
+| Organizer seminar page | Pipeline page (last run) |
+|---|---|
+| ![Seminar page](docs/screenshots/seminar.png) | ![Pipeline page](docs/screenshots/pipeline.png) |
+| **Certificate PDF (with goQR code)** | **Public verification** |
+| ![Certificate](docs/screenshots/certificate.png) | ![Verify page](docs/screenshots/verify.png) |
+| **Participant dashboard** | **Architecture page** |
+| ![Participant dashboard](docs/screenshots/participant.png) | ![Architecture](docs/screenshots/architecture.png) |
+
+## 4. Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language / runtime | Python 3.12+ (developed on 3.14, deployed on 3.12.8) |
+| Web framework | Flask 3.1 (Jinja2 templates, blueprints) |
+| Database | SQLite (Python `sqlite3`, WAL mode, `?` placeholders) |
+| PDF | fpdf2 2.9 |
+| HTTP client | requests 2.34 (goQR, Brevo, Xendit) |
+| Config | python-dotenv |
+| Frontend | Server-rendered HTML, one CSS file, small vanilla JS, Mermaid (CDN) for diagrams |
+| Testing | `unittest` + `unittest.mock` (also runs under pytest) |
+| Production server | gunicorn |
+| Hosting | Render free web service (`render.yaml`) |
+
+**Installed Python modules** (`pip freeze`, identical to `requirements.txt`):
+
+```
+blinker==1.9.0            Flask dependency (signals)
+certifi==2026.11.20       requests dependency (TLS certificates)
+charset-normalizer==3.5.3 requests dependency
+click==8.5.1              Flask CLI
+Flask==3.1.3              web framework
+fonttools==4.69.1         fpdf2 dependency
+fpdf2==2.9.0              PDF generation
+gunicorn==27.0.1          production WSGI server (Render)
+idna==3.20                requests dependency
+itsdangerous==2.2.0       Flask signed session cookies
+Jinja2==3.1.6             templates
+MarkupSafe==3.0.4         Jinja2 escaping
+pillow==13.0.0            fpdf2 dependency (images, QR PNG)
+python-dotenv==1.2.4      loads .env
+requests==2.34.2          external API calls
+urllib3==2.8.0            requests dependency
+Werkzeug==3.1.9           Flask dependency, password hashing
+```
+
+## 5. System architecture
+
+Full page: **`/architecture`** on the live site, or open [`docs/architecture.html`](docs/architecture.html) in a browser (light/dark, phone layout).
+
+```mermaid
+flowchart TB
+  U["Users: Organizer · Participant · Public verifier"] -->|HTTPS| H["Render free web service · gunicorn"]
+  H --> FE["Frontend: Jinja2 pages · style.css · app.js"]
+  FE --> BE["Backend: Flask app · web/ blueprints · pipeline/ · services/ · models/"]
+  BE -->|SQL with ? placeholders| DB[("SQLite: 9 tables + data/ files")]
+  BE -->|HTTPS GET| QR["goQR API"]
+  BE -->|HTTPS POST| EM["Brevo email API"]
+  BE -->|HTTPS + webhook| PAY["Xendit (test mode)"]
+```
+
+## 6. Pipeline
+
+```mermaid
+flowchart LR
+  A["1 Acquire: CSV upload / file"] --> B["2 Validate"]
+  B -->|invalid| X["Rejected rows with reason"]
+  B -->|valid| C["3 Clean: trim, title-case, dedupe"]
+  C -->|duplicate email| X
+  C --> D["4 Process: attendance %, eligible?"]
+  D --> E[("5 Store: SQLite + certificate codes")]
+  E --> F["6 Generate: PDF + goQR"]
+  F --> G["Serve: /api, dashboard, /verify"]
+  G --> H["Deliver: Brevo email + delivery log"]
+```
+
+| Stage | Input → Output |
+|---|---|
+| 1 Acquire (`pipeline/acquire.py`) | CSV text/file → list of row dicts (headers normalized, aliases like `Name`, `E-mail`, `Minutes` accepted, CSV line number kept) |
+| 2 Validate (`pipeline/validate.py`) | rows → valid rows; each invalid row saved with the reason (blank fields, bad email, minutes not 0..duration) |
+| 3 Clean (`pipeline/clean.py`) | valid rows → tidy rows (names title-cased but "dela"/"de" kept, emails lower-case, ints), duplicates removed with a set |
+| 4 Process (`pipeline/process.py`) | clean rows → rows with `attendance_pct` and `eligible`; stats |
+| 5 Store (`pipeline/store.py`) | processed rows → attendees upserted; certificate codes issued/withdrawn in one transaction |
+| 6 Generate (`pipeline/generate.py`) | issued codes → one PDF each (optional; otherwise rendered on first download) |
+
+Run it: `python -m pipeline.run` (sample CSV into seminar 1). Details and a worked example: [`docs/pipeline.md`](docs/pipeline.md). Every run is shown on `/pipeline`.
+
+## 7. Course topics map
+
+| Syllabus topic | File · function / class | How it is used |
+|---|---|---|
+| Variables, data types, comments | `models/seminar.py` · `Seminar`, `Attendee` | typed fields (int, float, str, bool); comments explain each rule |
+| `input()` | `scripts/seed.py` · `main()` | asks the user to type `YES` before wiping the database with `--reset` |
+| Arithmetic `+ - * / // % **` | `models/seminar.py` · `Seminar.required_minutes()` (`*`, `+`, `//`), `Attendee.attendance_pct()` (`/`, `*`), `format_hours()` (`//`, `%`); `services/certificate_codes.py` · `checksum()` (`*`, `+`, `%`), `CODE_SPACE` (`**`); `web/pages.py` · `dashboard()` (`-` / sums) | certificate rule, attendance %, "2 hours and 30 minutes", check digits |
+| Strings and string methods | `pipeline/clean.py` · `smart_title()` (`split`, `lower`, `upper`, `join`); `services/certificate_codes.py` · `normalize_code()` (`strip`, `upper`, `replace`); `services/template_renderer.py` · `render()` | name cleaning, code normalization, mail-merge |
+| String formatting | `services/certificate_codes.py` · `make_code()` (`f"{seminar_id:04d}"`); `pipeline/run.py` · `print_summary()` (aligned f-strings) | code format, CLI table |
+| Selection `if / if-else / if-elif-else` | `pipeline/validate.py` · `IntegerRangeValidator.check()`; `services/repository.py` · `sync_certificate()`; `services/email_service.py` · `BrevoEmailSender.send()` | validation rules, issue vs. withdraw, error messages |
+| `for`, `while`, `break`, `continue` | `while`: `certificate_codes.generate_unique_code()`; `break`: `acquire.read_participant_csv()` (row limit), `pipeline/run.run_pipeline()` (stop after failed stage); `continue`: `acquire.read_participant_csv()` (blank lines), `validate.ValidateStage.run()`, `clean.clean_rows()` | loops over rows, retries |
+| Lists, tuples, dictionaries | lists of row dicts in every stage; tuples `REQUIRED_HEADERS`, `STAGE_NAMES`, `ROLES`; dicts `HEADER_ALIASES`, `PLACEHOLDERS`, `User.from_row()` role → class lookup | records, lookup tables, config, API JSON |
+| Sets | `pipeline/clean.py` · `clean_rows()` (`seen_emails`); `services/repository.py` · `existing_codes()` + `certificate_codes.generate_unique_code()`; `services/database.py` · `count_rows()` (allowed tables) | duplicate detection, membership checks |
+| Functions and modules (packages) | `pipeline/`, `services/`, `models/`, `web/`, `scripts/` | one module per pipeline stage, services split by job |
+| Exceptions: custom classes, `try/except/else/finally` | `errors.py` (13 classes); `pipeline/base.py` · `PipelineStage.execute()` (all four clauses); `services/qr_service.py` · `get_qr_png()` (`else`); `pipeline/run.py` · `main()` (`finally`) | stage failures logged, friendly messages, API error JSON |
+| File input/output | read: `pipeline/acquire.py` · `AcquireStage.run()` (CSV), `services/database.py` · `init_db()` (schema.sql); write: `pipeline/run.py` · `write_reports()` (JSONL + CSV), `pipeline/generate.py` (PDFs), `services/email_service.py` · `SimulatedEmailSender.send()` (outbox), `services/qr_service.py` (QR cache) | input CSVs, logs, reports, certificates |
+| Recursion | `services/pdf_renderer.py` · `fit_font_size()` | shrinks a long attendee name 2 pt at a time until it fits the certificate; base cases: it fits, or the minimum size is reached |
+| Classes, objects, constructors, instance variables, methods | `models/user.py` · `User.__init__`; `models/seminar.py`; `services/payment_service.py` · `XenditGateway`; `pipeline/acquire.py` · `AcquireStage.__init__` | domain models and service classes |
+| Access modifiers | `User.__password_hash` (private, name-mangled); `XenditGateway._secret_key`, `BrevoEmailSender._api_key`, `AcquireStage._path` (protected) | secrets never leave their object |
+| Inheritance and polymorphism | `pipeline/base.py` · `PipelineStage` → 6 stage subclasses override `run()`; `pipeline/validate.py` · `RowValidator` → 4 validators override `check()`; `services/email_service.py` · `EmailSender` → `BrevoEmailSender`, `SimulatedEmailSender` override `send()`; `models/user.py` · `User` → `Organizer`, `Participant` override `can_manage()`, `home_endpoint()` | the runner, validators, delivery and permissions call one method name on different classes |
+| Git and GitHub | this repository (section 17) | feature branches, pull requests, every member commits |
+
+## 8. RESTful API
+
+Base path `/api`. JSON in, JSON out. Errors always look like `{"error": "message"}` (plus `"field"` for validation errors). Sign in with `POST /api/auth/login`; the session cookie is then sent automatically (Postman/Thunder Client keep it). State-changing calls must send `Content-Type: application/json`.
+
+| Method | Path | Description | Request body | Sample response | Role |
+|---|---|---|---|---|---|
+| POST | `/api/auth/login` | Sign in | `{"email","password"}` | `200 {"user":{"id":1,"role":"organizer",...}}` · `401` | public |
+| POST | `/api/auth/logout` | Sign out | – | `204` | any |
+| POST | `/api/users` | Create an account | `{"full_name","email","password","role","organization"}` | `201 {"user":{...}}` · `400` · `409` | public |
+| GET | `/api/me` | Current user | – | `200 {"user":{...}}` · `401` | signed in |
+| GET | `/api/seminars` | List seminars (`?mine=1` for your own) | – | `200 {"seminars":[...],"count":25}` | public |
+| POST | `/api/seminars` | Create a seminar | `{"title","event_date","duration_minutes","min_attendance_pct","fee","speaker","venue"}` | `201 {"seminar":{...}}` · `400` | organizer |
+| GET | `/api/seminars/<id>` | One seminar | – | `200 {"seminar":{...}}` · `404` | public |
+| PUT | `/api/seminars/<id>` | Update (re-checks every certificate) | same as POST | `200` · `400` · `403` · `404` | owner |
+| DELETE | `/api/seminars/<id>` | Delete with its attendees | – | `204` · `403` | owner |
+| GET / PUT | `/api/seminars/<id>/template` | Read / update the certificate template | `{"heading","body","signatory_name","signatory_title","accent_color"}` | `200 {"template":{...}}` · `400 {"error":"Unknown placeholder {nmae}..."}` | owner |
+| GET | `/api/seminars/<id>/attendees` | Attendees with code and delivery status | – | `200 {"attendees":[...],"count":21}` | owner |
+| POST | `/api/seminars/<id>/attendees` | Add one attendee | `{"full_name","email","attended_minutes","affiliation"}` | `201 {"attendee":{...,"code":"CERT-0001-..."}}` · `400` · `409` | owner |
+| GET / PUT / DELETE | `/api/attendees/<id>` | Read / update / remove | PUT: same as POST | `200` · `204` · `400` · `404` | owner |
+| GET | `/api/certificates?seminar_id=` | Your certificates (organizer: your seminars; participant: your email) | – | `200 {"certificates":[...],"count":17}` | signed in |
+| GET | `/api/certificates/<code>` | Public verification (no email shown) | – | `200 {"valid":true,"certificate":{...}}` · `400` bad format/checksum · `404` | public |
+| POST | `/api/seminars/<id>/deliveries` | Email unsent (`all`) or retry failed (`failed`) | `{"mode":"all"}` | `200 {"attempted":3,"sent":0,"simulated":2,"failed":1,"errors":[...]}` | owner |
+| GET | `/api/deliveries?seminar_id=&status=failed` | Delivery log | – | `200 {"deliveries":[...],"count":1}` | organizer |
+| GET | `/api/pipeline/runs` | Your pipeline runs | – | `200 {"runs":[...]}` | organizer |
+| GET | `/api/pipeline/runs/<id>` | One run with rejected rows | – | `200 {"run":{"stages":[...],"rejected_rows":[...]}}` | owner |
+| POST | `/api/pipeline/runs` | Run the pipeline on CSV text | `{"seminar_id":1,"csv_text":"full_name,email,attended_minutes\n...","render_pdfs":false}` | `201 {"run":{...}}` · `422` if a stage failed | owner |
+| GET | `/api/payments/status` | Is online payment on? | – | `200 {"provider":"xendit","enabled":true,"mode":"test","message":"Test mode: no real money moves."}` | public |
+| GET | `/api/payments` | Your payments | – | `200 {"payments":[...]}` | signed in |
+| POST | `/api/payments/xendit/webhook` | Xendit invoice callback | Xendit's JSON + `x-callback-token` header | `200 {"status":"paid"}` · `401` bad token | Xendit |
+
+Sample: `GET /api/certificates/CERT-0001-JCNVYK-79`
+
+```json
+{
+  "valid": true,
+  "certificate": {
+    "code": "CERT-0001-JCNVYK-79",
+    "full_name": "John Paul de Guzman",
+    "seminar": "Python for Data Cleaning",
+    "event_date": "2026-09-04",
+    "organizer": "PSU Junior Philippine Computer Society",
+    "attendance_pct": 100.0,
+    "issued_at": "2026-12-02 15:03:11"
+  }
+}
+```
+
+*(Codes are random, so yours will differ after seeding.)*
+
+## 9. External APIs and payments
+
+| API | Link | Used for | Key? | Failure handling |
+|---|---|---|---|---|
+| goQR (QR code generator) | https://goqr.me/api/ | QR image of each certificate's verify URL, printed on the PDF | No | 5 s timeout; cached on disk + memory; on failure the PDF prints "QR unavailable, verify with the code" (`services/qr_service.py`) |
+| Brevo transactional email | https://developers.brevo.com/ | Emails the certificate PDF as an attachment | Yes (`EMAIL_API_KEY`, free tier 300/day) | 10 s timeout; HTTP errors, 429 limit and timeouts become a `failed` delivery on the resend list; without a key the **simulated** sender writes to `data/processed/outbox/` |
+| Xendit Invoices (payment) | https://developers.xendit.co/ | Seminar fees via hosted checkout (GCash, Maya, cards) | Yes (`XENDIT_SECRET_KEY`, **test key only**) | 10 s timeout; friendly message; only `xnd_development_` keys are accepted |
+| Mermaid (CDN) | https://mermaid.js.org/ | Draws the pipeline diagram in the browser | No | `<noscript>` text fallback |
+
+**Payment notes (test mode only).** The fee comes from the database, never the browser. Users pay on Xendit's hosted page, so card and e-wallet details never reach our server. A fee is marked paid only after Xendit confirms it: the webhook token is checked with `hmac.compare_digest`, and the server then asks Xendit for the invoice status itself (`web/api.py::api_xendit_webhook`, `web/pages.py::payment_return`). Pages show a "Test mode, no real money moves" notice. Set the webhook URL in Xendit's dashboard to `https://<your-service>.onrender.com/api/payments/xendit/webhook`.
+
+*Add proof screenshots here after a test payment: the Pay button, Xendit's test checkout, the paid record with its reference, and `GET /api/payments`.*
+
+## 10. Installation and run
+
+```powershell
+git clone https://github.com/<owner>/<repo>.git
+cd <repo>
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+pip list                          # show installed modules
+copy .env.example .env            # macOS/Linux: cp .env.example .env
+python -m unittest discover -s tests -v
+python -m scripts.seed            # sample data (the app also seeds an empty DB itself)
+python -m pipeline.run            # run the pipeline once from the command line
+python app.py                     # or: flask --app app run --debug
+```
+
+Open http://127.0.0.1:5000. If Windows says the port is not allowed, run `$env:PORT="5050"; python app.py` and open http://127.0.0.1:5050.
+
+`python -m http.server` only serves static files, so it cannot run Sertipiko (it has Python logic, a database and a REST API). You can still use it to open the architecture page alone: `cd docs` then `python -m http.server`, and open http://localhost:8000/architecture.html.
+
+## 11. Environment variables
+
+| Variable | Example | Required | Purpose |
+|---|---|---|---|
+| `SECRET_KEY` | long random string | yes (prod) | signs session cookies |
+| `APP_BASE_URL` | `https://sertipiko.onrender.com` | yes (prod) | address put in QR codes and emails |
+| `DATABASE_PATH` | `instance/sertipiko.db` | no | SQLite file |
+| `CERT_OUTPUT_DIR` | `data/processed/certificates` | no | where PDFs are saved |
+| `AUTO_SEED` | `1` | no | seed sample data when the database is empty |
+| `EMAIL_API_KEY` | `xkeysib-...` | no | Brevo API key; blank = simulated email |
+| `EMAIL_SENDER` | `yourname@gmail.com` | with key | verified Brevo sender address |
+| `EMAIL_SENDER_NAME` | `Sertipiko Certificates` | no | sender display name |
+| `XENDIT_SECRET_KEY` | `xnd_development_...` | no | Xendit **test** secret key; blank = payments off |
+| `XENDIT_WEBHOOK_TOKEN` | from Xendit dashboard | with key | verifies webhook calls |
+
+## 12. Database setup and sample data
+
+Schema: [`services/schema.sql`](services/schema.sql) (created automatically on start).
+
+```mermaid
+erDiagram
+  users ||--o{ seminars : organizes
+  seminars ||--|| certificate_templates : has
+  seminars ||--o{ attendees : lists
+  attendees ||--o| certificates : earns
+  certificates ||--o{ deliveries : "emailed in"
+  attendees ||--o{ payments : pays
+  seminars ||--o{ pipeline_runs : imports
+  pipeline_runs ||--o{ rejected_rows : rejects
+```
+
+Seed: `python -m scripts.seed` (or `python -m scripts.seed --reset` to start over). All names are made up and every email uses a reserved test domain (`.test`, `example.com`, `.invalid`); passwords are hashed with scrypt.
+
+| User role | Sample accounts |
+|---|---|
+| organizer | 25 (`organizer01` … `organizer25@sertipiko.test`) |
+| participant | 40 (`participant01` … `participant40@sertipiko.test`) |
+
+| Table | Records after seeding |
+|---|---|
+| users | 65 |
+| seminars | 25 (20 past, 5 upcoming; 6 paid) |
+| certificate_templates | 25 |
+| attendees | 348 |
+| certificates | 243 |
+| deliveries | 243 (including failed ones on resend lists) |
+| payments | 74 |
+| pipeline_runs | 20 |
+| rejected_rows | 51 |
+
+Sample CSV files: [`data/raw/participants_sample.csv`](data/raw/participants_sample.csv) (28 rows with deliberate mistakes); the seed builds one attendance sheet per seminar.
+
+**Test logins (sample data only):**
+
+| Role | Email | Password |
+|---|---|---|
+| organizer | `organizer01@sertipiko.test` | `Organizer#2026` |
+| organizer | `organizer03@sertipiko.test` (paid seminar) | `Organizer#2026` |
+| participant | `participant01@sertipiko.test` | `Participant#2026` |
+| participant | `participant02@sertipiko.test` | `Participant#2026` |
+
+## 13. Testing
+
+```
+python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v 2> docs/test-results.txt
+```
+
+121 tests, all passing ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
+
+| File | Covers |
+|---|---|
+| `tests/test_pipeline_stages.py` | every stage: positive, negative and boundary cases (for example exactly 80% passes, 79% fails; 0 and full duration pass, +1 fails); base class `execute()` |
+| `tests/test_pipeline_run.py` | whole run, run log, JSONL/CSV reports, failed stage stops the run |
+| `tests/test_models.py` | constructors, inherited and overridden methods, private password hash |
+| `tests/test_services.py` | codes and checksums, template placeholders, PDF render and recursion, goQR / Brevo / Xendit with mocks (success, timeout, HTTP error, 429) |
+| `tests/test_repository.py` | validation, duplicates (409), SQL injection stays text, certificate issue/withdraw, payments, delivery log and resend list, ZIP |
+| `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token |
+| `tests/test_pages.py` | sign-up/sign-in, CSRF, open redirect, organizer workflow end to end, participant pay flow |
+
+Every custom exception is checked with `assertRaises`.
+
+![Test run](docs/screenshots/tests.png)
+
+## 14. Deployment
+
+Platform: **Render** free web service.
+
+1. Push the repository to GitHub.
+2. Render → **New → Blueprint** → choose the repository (it reads [`render.yaml`](render.yaml)).
+   Build: `pip install -r requirements.txt` · Start: `gunicorn "app:create_app()" --workers 1 --timeout 120`.
+3. In the service's **Environment**, set `APP_BASE_URL` to the live URL, and optionally `EMAIL_API_KEY`/`EMAIL_SENDER` and `XENDIT_SECRET_KEY`/`XENDIT_WEBHOOK_TOKEN`.
+4. Deploy, then open the URL and test: sign in, import `participants_sample.csv`, send, verify a code, and (if Xendit is on) a test payment.
+
+Free-tier limits we ran into: the service sleeps after 15 minutes (first request takes about a minute, so open it before presenting); there is no permanent disk, so the SQLite file and PDFs reset on every restart. The app handles this by seeding an empty database on start (about 20 seconds, hence `--timeout 120`) and re-rendering PDFs on demand.
+
+## 15. AI slop vs. engineered comparison
+
+See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Unreviewed AI output is kept in `ai-slop/` and never deployed.
+
+| Row | AI slop | Engineered |
+|---|---|---|
+| Code structure | one function reads, validates, cleans and saves | one class per stage, shared `PipelineStage` base |
+| Readability | nested ifs, no docstrings | small named functions, docstrings, constants |
+| Validation | only checks for "@" | validator classes: required, name, email pattern, minutes range |
+| Error handling | `except: pass` hides problems | custom exceptions; each rejected row keeps its reason |
+| Security | f-string SQL, hard-coded `sk_live_` key | `?` placeholders, `.env`, CSRF, hashed passwords |
+| Accessibility | grey on purple, unlabeled inputs | labels, focus rings, linked error messages, skip link |
+| Responsiveness | fixed 1200 px widths | fluid; tables become cards on phones |
+| Performance | list duplicate check, connection per row | set lookups, one transaction per import |
+| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 121 unit tests |
+| Documentation | none | README, pipeline.md, architecture page |
+
+| Before (AI slop) | After (engineered) |
+|---|---|
+| ![Slop desktop](static/compare/slop-desktop.png) | ![Engineered desktop](static/compare/engineered-desktop.png) |
+| ![Slop phone](static/compare/slop-phone.png) | ![Engineered phone](static/compare/engineered-phone.png) |
+
+## 16. AI usage disclosure
+
+| Tool | Used for |
+|---|---|
+| Claude Code (Anthropic) | scaffolding the project structure, first drafts of modules, tests and documentation, which the group then reviewed, ran and edited |
+| *(add others you used, e.g. Antigravity CLI, Impeccable, UI UX Pro Max)* | *(what for)* |
+
+Every member reviewed the code they present and can explain it without AI help.
+
+## 17. Contributors
+
+| Name | GitHub username | Role |
+|---|---|---|
+| *Member 1* | `@username` | Pipeline (acquire, validate, clean, process) and tests |
+| *Member 2* | `@username` | Backend: REST API, database, certificates, payments |
+| *Member 3* | `@username` | Frontend pages, PDF template, architecture page, deployment |
