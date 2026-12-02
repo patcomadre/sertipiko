@@ -1,47 +1,67 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, laurel %}
 {% block title %}Seminar certificates, done in one batch{% endblock %}
 {% block content %}
 <section class="hero">
-  <div>
-    <h1>Certificates for every attendee, without typing them one by one.</h1>
+  <div class="hero-copy">
+    <span class="eyebrow">Certificate management</span>
+    <h1>Certificates for every attendee, <span class="gold-text">without typing them one by one.</span></h1>
     <p class="lead">Import your attendance sheet, and Sertipiko checks who stayed long enough, fills in each certificate, emails it as a PDF, and gives it a code anyone can verify.</p>
     <div class="actions">
       {% if current_user %}
-        <a class="btn btn-primary" href="{{ url_for('pages.dashboard') }}">Go to your dashboard</a>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('pages.dashboard') }}">{{ icon('grid', 18) }}Go to your dashboard{{ icon('arrow-right', 18) }}</a>
       {% else %}
-        <a class="btn btn-primary" href="{{ url_for('auth.register', role='organizer') }}">I organize seminars</a>
-        <a class="btn" href="{{ url_for('auth.register', role='participant') }}">I attend seminars</a>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register', role='organizer') }}">{{ icon('grid', 18) }}I organize seminars{{ icon('arrow-right', 18) }}</a>
+        <a class="btn btn-lg" href="{{ url_for('auth.register', role='participant') }}">{{ icon('award', 18) }}I attend seminars</a>
       {% endif %}
+      <a class="btn btn-lg" href="#how">{{ icon('play', 18) }}How it works</a>
     </div>
   </div>
+
   <div class="cert-sample" aria-hidden="true">
-    <div class="small muted">PSU JUNIOR PHILIPPINE COMPUTER SOCIETY</div>
-    <div class="h">Certificate of Participation</div>
-    <div class="small muted">is awarded to</div>
-    <div class="n">Juan dela Cruz</div>
-    <p class="small">for attending <em>Python for Data Cleaning</em>, completing 4 hours of the program.</p>
-    <div class="mono small">CERT-0001-K3M9QX-42</div>
+    <span class="ribbon ribbon-tl"></span><span class="ribbon ribbon-br"></span>
+    <div class="cert-inner">
+      <div class="cert-org">PSU Junior Philippine Computer Society</div>
+      <div class="cert-title">Certificate of Participation</div>
+      <div class="cert-awarded"><span></span>is awarded to<span></span></div>
+      <div class="cert-name-row">
+        {{ laurel(64, 'laurel-left') }}
+        <div class="cert-name">Juan dela Cruz</div>
+        {{ laurel(64, 'laurel-right') }}
+      </div>
+      <div class="cert-rule"></div>
+      <p class="cert-body">for attending <em>Python for Data Cleaning</em>, completing 4 hours of the program.</p>
+      <div class="cert-code">CERT-0001-K3M9QX-42</div>
+    </div>
   </div>
 </section>
 
-<section class="card" aria-labelledby="verify-title">
-  <h2 id="verify-title">Check a certificate</h2>
-  <p class="muted">Type the code printed under the QR code, or scan the QR code with your phone.</p>
-  <form class="verify-box" method="get" action="{{ url_for('pages.verify_form') }}">
-    <label class="sr-only" for="code">Certificate code</label>
-    <input id="code" name="code" type="text" placeholder="CERT-0000-XXXXXX-00" autocomplete="off" required>
-    <button class="btn btn-primary" type="submit">Verify</button>
-  </form>
+<section class="verify-card" aria-labelledby="verify-title">
+  <div class="verify-badge">{{ icon('shield', 40) }}</div>
+  <div class="verify-main">
+    <h2 id="verify-title">Check a certificate</h2>
+    <p class="muted">Type the code printed under the QR code, or scan the QR code with your phone.</p>
+    <form class="verify-box" method="get" action="{{ url_for('pages.verify_form') }}">
+      <label class="sr-only" for="code">Certificate code</label>
+      <div class="input-icon">{{ icon('scan', 20) }}<input id="code" name="code" type="text" placeholder="CERT-0000-XXXXXX-00" autocomplete="off" required></div>
+      <button class="btn btn-primary" type="submit">{{ icon('check-circle', 18) }}Verify</button>
+    </form>
+  </div>
 </section>
 
-<section style="margin-top:2rem" aria-labelledby="how">
-  <h2 id="how">How it works</h2>
+<section id="how" class="how" aria-labelledby="how-title">
+  <h2 id="how-title" class="ruled-title"><span>How it works</span></h2>
   <ol class="steps">
-    <li><strong>Create the seminar</strong><br><span class="muted small">Set the duration and the minimum attendance, for example 80%.</span></li>
-    <li><strong>Import the CSV</strong><br><span class="muted small">Bad rows are rejected with a reason; duplicates are dropped.</span></li>
-    <li><strong>Edit the template</strong><br><span class="muted small">Use {name}, {seminar}, {date} and other placeholders.</span></li>
-    <li><strong>Send in one click</strong><br><span class="muted small">Failed emails go to a resend list you can fix and retry.</span></li>
+    <li><span class="step-icon">{{ icon('calendar', 26) }}</span><div><strong>Create the seminar</strong><span>Set the duration and the minimum attendance, for example 80%.</span></div></li>
+    <li><span class="step-icon">{{ icon('csv', 26) }}</span><div><strong>Import the CSV</strong><span>Bad rows are rejected with a reason; duplicates are dropped.</span></div></li>
+    <li><span class="step-icon">{{ icon('pencil', 26) }}</span><div><strong>Edit the template</strong><span>Use {name}, {seminar}, {date} and other placeholders.</span></div></li>
+    <li><span class="step-icon">{{ icon('send', 26) }}</span><div><strong>Send in one click</strong><span>Failed emails go to a resend list you can fix and retry.</span></div></li>
   </ol>
-  <p class="muted small">So far: {{ stats.seminars }} seminars · {{ stats.certificates }} certificates issued · {{ stats.deliveries }} delivery attempts logged.</p>
+</section>
+
+<section class="stat-strip" aria-label="System totals">
+  <span>{{ icon('calendar', 20) }}So far: <strong>{{ stats.seminars }}</strong> seminars</span>
+  <span>{{ icon('award', 20) }}<strong>{{ stats.certificates }}</strong> certificates issued</span>
+  <span>{{ icon('send', 20) }}<strong>{{ stats.deliveries }}</strong> delivery attempts logged</span>
 </section>
 {% endblock %}

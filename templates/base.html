@@ -3,33 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>{% block title %}Sertipiko{% endblock %} · Sertipiko</title>
   <meta name="description" content="Seminar certificate generator with mail-merge, batch PDFs and code verification.">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block head %}{% endblock %}
 </head>
+{% from "_icons.html" import icon %}
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
+<div class="bg-waves" aria-hidden="true"></div>
 <header class="site-header">
   <div class="wrap">
     <a class="logo" href="{{ url_for('pages.index') }}"><span class="logo-mark" aria-hidden="true">S</span>Sertipiko</a>
-    <button class="btn btn-sm menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <button class="btn btn-sm menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">{{ icon('menu', 18) }} Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main">
       {% set ep = request.endpoint or '' %}
       {% if current_user %}
-        <a href="{{ url_for('pages.dashboard') }}" {% if ep == 'pages.dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+        <a href="{{ url_for('pages.dashboard') }}" {% if ep == 'pages.dashboard' %}aria-current="page"{% endif %}>{{ icon('home', 18) }}Dashboard</a>
       {% endif %}
-      <a href="{{ url_for('pages.seminars') }}" {% if ep == 'pages.seminars' %}aria-current="page"{% endif %}>Seminars</a>
-      <a href="{{ url_for('pages.verify_form') }}" {% if ep in ('pages.verify', 'pages.verify_form') %}aria-current="page"{% endif %}>Verify</a>
-      <a href="{{ url_for('pages.pipeline_page') }}" {% if ep == 'pages.pipeline_page' %}aria-current="page"{% endif %}>Pipeline</a>
-      <a href="{{ url_for('pages.architecture') }}">Architecture</a>
+      <a href="{{ url_for('pages.seminars') }}" {% if ep in ('pages.seminars', 'pages.seminar_detail') %}aria-current="page"{% endif %}>{{ icon('seminars', 18) }}Seminars</a>
+      <a href="{{ url_for('pages.verify_form') }}" {% if ep in ('pages.verify', 'pages.verify_form') %}aria-current="page"{% endif %}>{{ icon('shield', 18) }}Verify</a>
+      <a href="{{ url_for('pages.pipeline_page') }}" {% if ep == 'pages.pipeline_page' %}aria-current="page"{% endif %}>{{ icon('pipeline', 18) }}Pipeline</a>
+      <a href="{{ url_for('pages.architecture') }}">{{ icon('layers', 18) }}Architecture</a>
+      <span class="nav-sep" aria-hidden="true"></span>
       {% if current_user %}
-        <form method="post" action="{{ url_for('auth.logout') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="linklike nav-out" type="submit">Sign out <span class="muted small">({{ current_user.first_name() }}, {{ current_user.role }})</span></button>
-        </form>
+        <details class="user-menu">
+          <summary>
+            {{ icon('user', 30, 'user-icon') }}
+            <span class="user-text"><span class="user-name">{{ current_user.first_name() }}</span><span class="user-role">{{ current_user.role|capitalize }}</span></span>
+            {{ icon('chevron-down', 16) }}
+          </summary>
+          <div class="user-dropdown">
+            <div class="user-full">{{ current_user.full_name }}<br><span>{{ current_user.email }}</span></div>
+            <a href="{{ url_for('pages.dashboard') }}">{{ icon('grid', 16) }}My dashboard</a>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="linklike" type="submit">{{ icon('logout', 16) }}Sign out</button>
+            </form>
+          </div>
+        </details>
       {% else %}
-        <a href="{{ url_for('auth.login') }}" {% if ep == 'auth.login' %}aria-current="page"{% endif %}>Sign in</a>
+        <a href="{{ url_for('auth.login') }}" {% if ep == 'auth.login' %}aria-current="page"{% endif %}>{{ icon('login', 18) }}Sign in</a>
         <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register') }}">Create account</a>
       {% endif %}
     </nav>
