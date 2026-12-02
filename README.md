@@ -2,7 +2,7 @@
 
 Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to everyone who stayed long enough, then emails them with a delivery log and a resend list.
 
-**Live URL:** `https://<your-service>.onrender.com` *(replace after deploying; also put it in the repo's About box)*
+**Live URL:** https://sertipiko.onrender.com
 · ELEC4 Python Case Study **CS-20** · Pangasinan State University · BSIT IV · SY 2026-2027
 
 ---
@@ -13,7 +13,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 |---|---|
 | System | Sertipiko (Filipino for "certificate") |
 | Case study | CS-20 Seminar Certificate Generator and Mail-Merge Automation |
-| Live URL | `https://<your-service>.onrender.com` |
+| Live URL | https://sertipiko.onrender.com |
 | Architecture page | `/architecture` on the live site · [`docs/architecture.html`](docs/architecture.html) |
 | Pipeline page | `/pipeline` on the live site · [`docs/pipeline.md`](docs/pipeline.md) |
 
@@ -94,6 +94,7 @@ MarkupSafe==3.0.4         Jinja2 escaping
 pillow==13.0.0            fpdf2 dependency (images, QR PNG)
 python-dotenv==1.2.4      loads .env
 requests==2.34.2          external API calls
+segno==1.6.6              offline QR fallback when goQR is down
 urllib3==2.8.0            requests dependency
 Werkzeug==3.1.9           Flask dependency, password hashing
 ```
@@ -214,12 +215,12 @@ Sample: `GET /api/certificates/CERT-0001-JCNVYK-79`
 
 | API | Link | Used for | Key? | Failure handling |
 |---|---|---|---|---|
-| goQR (QR code generator) | https://goqr.me/api/ | QR image of each certificate's verify URL, printed on the PDF | No | 5 s timeout; cached on disk + memory; on failure the PDF prints "QR unavailable, verify with the code" (`services/qr_service.py`) |
+| goQR (QR code generator) | https://goqr.me/api/ | QR image of each certificate's verify URL, printed on the PDF | No | 5 s timeout; cached on disk + memory; if goQR fails or blocks the server, the same QR is drawn offline with `segno` (`services/qr_service.py::local_qr_png`) |
 | Brevo transactional email | https://developers.brevo.com/ | Emails the certificate PDF as an attachment | Yes (`EMAIL_API_KEY`, free tier 300/day) | 10 s timeout; HTTP errors, 429 limit and timeouts become a `failed` delivery on the resend list; without a key the **simulated** sender writes to `data/processed/outbox/` |
 | Xendit Invoices (payment) | https://developers.xendit.co/ | Seminar fees via hosted checkout (GCash, Maya, cards) | Yes (`XENDIT_SECRET_KEY`, **test key only**) | 10 s timeout; friendly message; only `xnd_development_` keys are accepted |
 | Mermaid (CDN) | https://mermaid.js.org/ | Draws the pipeline diagram in the browser | No | `<noscript>` text fallback |
 
-**Payment notes (test mode only).** The fee comes from the database, never the browser. Users pay on Xendit's hosted page, so card and e-wallet details never reach our server. A fee is marked paid only after Xendit confirms it: the webhook token is checked with `hmac.compare_digest`, and the server then asks Xendit for the invoice status itself (`web/api.py::api_xendit_webhook`, `web/pages.py::payment_return`). Pages show a "Test mode, no real money moves" notice. Set the webhook URL in Xendit's dashboard to `https://<your-service>.onrender.com/api/payments/xendit/webhook`.
+**Payment notes (test mode only).** The fee comes from the database, never the browser. Users pay on Xendit's hosted page, so card and e-wallet details never reach our server. A fee is marked paid only after Xendit confirms it: the webhook token is checked with `hmac.compare_digest`, and the server then asks Xendit for the invoice status itself (`web/api.py::api_xendit_webhook`, `web/pages.py::payment_return`). Pages show a "Test mode, no real money moves" notice. Set the webhook URL in Xendit's dashboard to `https://sertipiko.onrender.com/api/payments/xendit/webhook`.
 
 *Add proof screenshots here after a test payment: the Pay button, Xendit's test checkout, the paid record with its reference, and `GET /api/payments`.*
 
@@ -311,7 +312,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -v 2> docs/test-results.txt
 ```
 
-121 tests, all passing ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
+123 tests, all passing ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
 
 | File | Covers |
 |---|---|
@@ -353,7 +354,7 @@ See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Un
 | Accessibility | grey on purple, unlabeled inputs | labels, focus rings, linked error messages, skip link |
 | Responsiveness | fixed 1200 px widths | fluid; tables become cards on phones |
 | Performance | list duplicate check, connection per row | set lookups, one transaction per import |
-| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 121 unit tests |
+| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 123 unit tests |
 | Documentation | none | README, pipeline.md, architecture page |
 
 | Before (AI slop) | After (engineered) |

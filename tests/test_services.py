@@ -108,8 +108,15 @@ class TestPdfRenderer(unittest.TestCase):
         self.assertTrue(pdf.startswith(b"%PDF"))
         fetch.assert_called_once_with(self.DATA["verify_url"])
 
-    def test_still_renders_when_qr_service_fails(self):
-        pdf = render_certificate(self.DATA, fetch_qr=mock.Mock(side_effect=QRServiceError("down")))
+    def test_goqr_failure_uses_local_qr(self):
+        with mock.patch("services.qr_service.local_qr_png", return_value=FAKE_PNG) as local:
+            pdf = render_certificate(self.DATA, fetch_qr=mock.Mock(side_effect=QRServiceError("down")))
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        local.assert_called_once_with(self.DATA["verify_url"])
+
+    def test_still_renders_when_both_qr_sources_fail(self):
+        with mock.patch("services.qr_service.local_qr_png", side_effect=QRServiceError("x")):
+            pdf = render_certificate(self.DATA, fetch_qr=mock.Mock(side_effect=QRServiceError("down")))
         self.assertTrue(pdf.startswith(b"%PDF"))
 
     def test_bad_template_raises(self):
@@ -169,6 +176,11 @@ class TestQrService(unittest.TestCase):
     def test_empty_data(self):
         with self.assertRaises(QRServiceError):
             qr_service.get_qr_png("")
+
+    def test_local_fallback_makes_png(self):
+        self.assertTrue(qr_service.local_qr_png("https://x/verify/CERT")[1:4] == b"PNG")
+        with self.assertRaises(QRServiceError):
+            qr_service.local_qr_png("")
 
 
 class TestEmailSenders(unittest.TestCase):

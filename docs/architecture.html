@@ -148,7 +148,7 @@
 <div class="layer">
   <div class="layer-head"><h3>6 · External APIs and payment provider</h3></div>
   <div class="boxes">
-    <div class="box"><b>goQR (api.qrserver.com)</b><span class="small muted">QR image of each certificate's verify URL. Keyless; cached on disk and in memory; if it fails, the PDF shows the code instead.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>goQR (api.qrserver.com)</b><span class="small muted">QR image of each certificate's verify URL. Keyless; cached on disk and in memory; if it fails, the same QR is drawn on our server with segno.</span><br><span class="tag live">Live</span></div>
     <div class="box"><b>Brevo transactional email</b><span class="small muted">Sends the PDF as an attachment. Turned on by <code>EMAIL_API_KEY</code> + <code>EMAIL_SENDER</code>.</span><br><span class="tag inactive">Inactive</span> <span class="tag sim">Simulated outbox until then</span></div>
     <div class="box"><b>Xendit invoices (test mode)</b><span class="small muted">Hosted checkout for seminar fees (GCash, Maya, cards). Turned on by a <code>xnd_development_</code> key; webhook verified by callback token, then re-checked with Xendit.</span><br><span class="tag inactive">Inactive</span></div>
   </div>
@@ -161,7 +161,7 @@
   <div class="box"><b>GitHub</b><span class="small muted">Feature branch → pull request → review → merge to <code>main</code></span><br><span class="tag live">Live</span></div>
   <div class="box"><b>Render build</b><span class="small muted"><code>pip install -r requirements.txt</code> (from <code>render.yaml</code>)</span><br><span class="tag live">Live</span></div>
   <div class="box"><b>Start and seed</b><span class="small muted"><code>gunicorn "app:create_app()"</code>; empty database is seeded automatically</span><br><span class="tag live">Live</span></div>
-  <div class="box"><b>Live URL</b><span class="small muted">https://&lt;your-service&gt;.onrender.com (put it in the README)</span><br><span class="tag live">Live</span></div>
+  <div class="box"><b>Live URL</b><span class="small muted">https://sertipiko.onrender.com</span><br><span class="tag live">Live</span></div>
 </div>
 
 <h2>Processing pipeline</h2>

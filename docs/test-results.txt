@@ -100,14 +100,18 @@ test_build_sender_picks_by_config (test_services.TestEmailSenders.test_build_sen
 test_simulated_writes_outbox_and_fails_invalid_domain (test_services.TestEmailSenders.test_simulated_writes_outbox_and_fails_invalid_domain) ... ok
 test_bad_template_raises (test_services.TestPdfRenderer.test_bad_template_raises) ... ok
 test_fit_font_size_recursion (test_services.TestPdfRenderer.test_fit_font_size_recursion) ... ok
+test_goqr_failure_uses_local_qr (test_services.TestPdfRenderer.test_goqr_failure_uses_local_qr) ... ok
 test_hex_to_rgb (test_services.TestPdfRenderer.test_hex_to_rgb) ... ok
 test_pdf_safe (test_services.TestPdfRenderer.test_pdf_safe) ... ok
 test_renders_pdf_with_qr (test_services.TestPdfRenderer.test_renders_pdf_with_qr) ... ok
-test_still_renders_when_qr_service_fails (test_services.TestPdfRenderer.test_still_renders_when_qr_service_fails) ... ok
+test_still_renders_when_both_qr_sources_fail (test_services.TestPdfRenderer.test_still_renders_when_both_qr_sources_fail) ... ok
 test_empty_data (test_services.TestQrService.test_empty_data) ... ok
 test_fetches_and_caches (test_services.TestQrService.test_fetches_and_caches) ... ok
-test_http_error_and_non_image (test_services.TestQrService.test_http_error_and_non_image) ... ok
-test_timeout_raises_service_error (test_services.TestQrService.test_timeout_raises_service_error) ... ok
+test_http_error_and_non_image (test_services.TestQrService.test_http_error_and_non_image) ... goQR request failed: HTTPError('HTTP 503')
+ok
+test_local_fallback_makes_png (test_services.TestQrService.test_local_fallback_makes_png) ... ok
+test_timeout_raises_service_error (test_services.TestQrService.test_timeout_raises_service_error) ... goQR request failed: Timeout('slow')
+ok
 test_missing_value (test_services.TestTemplateRenderer.test_missing_value) ... ok
 test_placeholders_in_keeps_order_without_repeats (test_services.TestTemplateRenderer.test_placeholders_in_keeps_order_without_repeats) ... ok
 test_pretty_date (test_services.TestTemplateRenderer.test_pretty_date) ... ok
@@ -121,6 +125,6 @@ test_network_failure (test_services.TestXenditGateway.test_network_failure) ... 
 test_webhook_token (test_services.TestXenditGateway.test_webhook_token) ... ok
 
 ----------------------------------------------------------------------
-Ran 121 tests in 40.668s
+Ran 123 tests in 41.001s
 
 OK

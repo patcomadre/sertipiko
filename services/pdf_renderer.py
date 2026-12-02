@@ -117,7 +117,10 @@ def render_certificate(data: dict, fetch_qr=None) -> bytes:
     # QR code (goQR) with a text fallback when the service is down
     qr_x, qr_y, qr_size = PAGE_W - 62, 130, 36
     try:
-        png = fetch_qr(data["verify_url"])
+        try:
+            png = fetch_qr(data["verify_url"])          # goQR external API
+        except QRServiceError:
+            png = qr_service.local_qr_png(data["verify_url"])  # offline fallback
         pdf.image(BytesIO(png), x=qr_x, y=qr_y, w=qr_size, h=qr_size)
     except QRServiceError:
         pdf.set_draw_color(160, 160, 160)
