@@ -23,13 +23,13 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
 
     # Email delivery (Brevo free tier). Blank key = simulated delivery.
-    EMAIL_API_KEY = os.getenv("EMAIL_API_KEY", "")
+    EMAIL_API_KEY = os.getenv("EMAIL_API_KEY", "").strip()
     EMAIL_SENDER = os.getenv("EMAIL_SENDER", "")
     EMAIL_SENDER_NAME = os.getenv("EMAIL_SENDER_NAME", "Sertipiko Certificates")
 
     # HitPay SANDBOX. Blank key = online payment is switched off (Inactive).
-    HITPAY_API_KEY = os.getenv("HITPAY_API_KEY", "")
-    HITPAY_WEBHOOK_SALT = os.getenv("HITPAY_WEBHOOK_SALT", "")
+    HITPAY_API_KEY = os.getenv("HITPAY_API_KEY", "").strip()
+    HITPAY_WEBHOOK_SALT = os.getenv("HITPAY_WEBHOOK_SALT", "").strip()
     HITPAY_CURRENCY = os.getenv("HITPAY_CURRENCY", "PHP")
 
     # Seed the sample data automatically when the database is empty (Render
