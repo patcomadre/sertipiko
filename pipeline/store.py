@@ -1,9 +1,8 @@
-"""Stage 5 - Store: save attendees and issue certificate codes in SQLite."""
-import sqlite3
-
+"""Stage 5 - Store: save attendees and issue certificate codes in the database."""
 from errors import PipelineError
 from pipeline.base import PipelineContext, PipelineStage
 from services import repository
+from services.database import DatabaseError
 
 
 class StoreStage(PipelineStage):
@@ -23,7 +22,7 @@ class StoreStage(PipelineStage):
                 if code:
                     issued.append(code)
             ctx.conn.commit()
-        except sqlite3.Error as exc:
+        except DatabaseError as exc:
             ctx.conn.rollback()  # all or nothing: no half-imported file
             raise PipelineError(f"Database error while saving: {exc}") from exc
         ctx.certificate_codes = issued

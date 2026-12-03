@@ -1,5 +1,6 @@
 """Shared test setup: a fresh temporary database and a fake QR image."""
 import io
+import os
 import shutil
 import tempfile
 import unittest
@@ -47,7 +48,13 @@ class DbTestCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.conn = database.connect(str(self.tmp / "test.db"))
+        # Set TEST_DATABASE_URL=postgresql://... to run every test on PostgreSQL;
+        # by default each test gets its own temporary SQLite file.
+        self.db_target = os.getenv("TEST_DATABASE_URL") or str(self.tmp / "test.db")
+        self.conn = database.connect(self.db_target)
+        if database.is_postgres(self.conn):
+            self.conn.executescript("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+            self.conn.commit()
         database.init_db(self.conn)
         self.organizer_id = repository.create_user(self.conn, ORGANIZER)
         self.other_id = repository.create_user(self.conn, OTHER_ORGANIZER)
@@ -68,7 +75,7 @@ class AppTestCase(DbTestCase):
     def setUp(self):
         super().setUp()
         self.app = create_app({
-            "TESTING": True, "DATABASE": str(self.tmp / "test.db"), "AUTO_SEED": False,
+            "TESTING": True, "DATABASE": self.db_target, "AUTO_SEED": False,
             "CERT_OUTPUT_DIR": str(self.tmp / "certs"), "APP_BASE_URL": "http://test.local",
             "EMAIL_API_KEY": "", "HITPAY_API_KEY": "", "HITPAY_WEBHOOK_SALT": "",
         })

@@ -30,7 +30,7 @@ class StageResult:
 class PipelineContext:
     seminar: Seminar
     source_name: str
-    conn: object = None                      # sqlite3.Connection for Store/Generate
+    conn: object = None                      # database connection for Store/Generate
     options: dict = field(default_factory=dict)
     rows: list = field(default_factory=list)
     rejected: list = field(default_factory=list)

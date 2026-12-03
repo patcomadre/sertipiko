@@ -12,7 +12,10 @@ class Config:
     """Default settings. Values come from .env; see .env.example."""
 
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
-    DATABASE = os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "sertipiko.db"))
+    # DATABASE_URL (postgresql://...) = hosted PostgreSQL that survives restarts.
+    # Otherwise a local SQLite file.
+    DATABASE = (os.getenv("DATABASE_URL", "").strip()
+                or os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "sertipiko.db")))
     # Public address used inside QR codes and emails, e.g. https://sertipiko.onrender.com
     APP_BASE_URL = os.getenv("APP_BASE_URL", "").rstrip("/")
     CERT_OUTPUT_DIR = os.getenv(

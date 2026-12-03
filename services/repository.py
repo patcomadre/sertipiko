@@ -1,16 +1,16 @@
-"""All database reads and writes. Functions take a sqlite3 connection first.
+"""All database reads and writes. Functions take a connection first (SQLite or PostgreSQL).
 
 Every query uses ? placeholders: values are sent to SQLite separately from
 the SQL text, so a name like  Robert'); DROP TABLE users;--  is just text.
 """
 import json
-import sqlite3
 from datetime import date, datetime, timezone
 
 from errors import DuplicateRecordError, NotFoundError, ValidationError
 from models import Attendee, Seminar, User, format_hours
 from models.user import ROLES
 from pipeline.validate import EMAIL_PATTERN, validate_attendee_fields
+from services.database import IntegrityError
 from services.certificate_codes import generate_unique_code
 from services.template_renderer import (
     DEFAULT_BODY, DEFAULT_HEADING, check_template, pretty_date,
@@ -53,7 +53,7 @@ def create_user(conn, data: dict) -> int:
             "INSERT INTO users (full_name, email, password_hash, role, organization) VALUES (?, ?, ?, ?, ?)",
             (clean["full_name"], clean["email"], password_hash, clean["role"], clean["organization"]),
         )
-    except sqlite3.IntegrityError as exc:
+    except IntegrityError as exc:
         raise DuplicateRecordError("An account with that email already exists.") from exc
     conn.commit()
     return cur.lastrowid
@@ -263,7 +263,7 @@ def add_attendee(conn, seminar_id: int, data: dict, registered_via: str = "manua
             (seminar_id, clean["full_name"], clean["email"], clean["affiliation"],
              clean["attended_minutes"], payment_status, registered_via),
         )
-    except sqlite3.IntegrityError as exc:
+    except IntegrityError as exc:
         raise DuplicateRecordError(f"{clean['email']} is already on this seminar's list.") from exc
     sync_certificate(conn, cur.lastrowid, commit=False)
     conn.commit()
@@ -279,7 +279,7 @@ def update_attendee(conn, attendee_id: int, data: dict) -> None:
             "UPDATE attendees SET full_name = ?, email = ?, affiliation = ?, attended_minutes = ? WHERE id = ?",
             (clean["full_name"], clean["email"], clean["affiliation"], clean["attended_minutes"], attendee_id),
         )
-    except sqlite3.IntegrityError as exc:
+    except IntegrityError as exc:
         raise DuplicateRecordError(f"{clean['email']} is already on this seminar's list.") from exc
     sync_certificate(conn, attendee_id, commit=False)
     conn.commit()

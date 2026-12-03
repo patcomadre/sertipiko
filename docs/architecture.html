@@ -86,7 +86,7 @@
   <a class="back" href="/">← Back to Sertipiko</a>
   <div>
     <h1>Sertipiko · System Architecture</h1>
-    <p>Sertipiko is a Python Flask web app for seminar organizers who would otherwise type and email hundreds of certificates one by one. An organizer imports the attendance CSV; a six-stage pipeline validates and cleans it, decides who stayed long enough, stores attendees in SQLite and issues each eligible attendee a unique, checksummed certificate code. Certificates are mail-merged into PDFs (fpdf2) with a goQR verification code, emailed with a delivery log and a resend list, and can be verified by anyone on a public page. Paid seminars collect fees through HitPay's sandbox.</p>
+    <p>Sertipiko is a Python Flask web app for seminar organizers who would otherwise type and email hundreds of certificates one by one. An organizer imports the attendance CSV; a six-stage pipeline validates and cleans it, decides who stayed long enough, stores attendees in PostgreSQL and issues each eligible attendee a unique, checksummed certificate code. Certificates are mail-merged into PDFs (fpdf2) with a goQR verification code, emailed with a delivery log and a resend list, and can be verified by anyone on a public page. Paid seminars collect fees through HitPay's sandbox.</p>
   </div>
   <div class="legend" aria-label="Status legend">
     <span class="tag live">Live: built and running</span>
@@ -109,7 +109,7 @@
 <div class="layer">
   <div class="layer-head"><h3>2 · Hosting and delivery</h3></div>
   <div class="boxes">
-    <div class="box"><b>Render free web service</b><span class="small muted"><code>gunicorn "app:create_app()"</code>; sleeps after 15 min idle; no permanent disk, so the app re-seeds an empty database on start.</span><br><span class="tag live">Live</span></div>
+    <div class="box"><b>Render free web service</b><span class="small muted"><code>gunicorn "app:create_app()"</code>; sleeps after 15 min idle; no permanent disk, so data lives in the managed PostgreSQL below.</span><br><span class="tag live">Live</span></div>
     <div class="box"><b>GitHub repository</b><span class="small muted">Source, feature branches and pull requests; Render auto-deploys from <code>main</code>.</span><br><span class="tag live">Live</span></div>
     <div class="box"><b>jsDelivr CDN</b><span class="small muted">Serves Mermaid.js for the pipeline diagram.</span><br><span class="tag live">Live</span></div>
   </div>
@@ -135,7 +135,7 @@
 </div>
 <div class="connector"><span>SQL with ? placeholders · file read/write</span></div>
 <div class="layer">
-  <div class="layer-head"><h3>5 · Data</h3><span class="n">SQLite · 9 tables</span></div>
+  <div class="layer-head"><h3>5 · Data</h3><span class="n">PostgreSQL on Render (SQLite locally) · 9 tables</span></div>
   <div class="boxes">
     <div class="box"><b>users · seminars · certificate_templates</b><span class="small muted">Accounts (hashed passwords), events and their mail-merge templates.</span><br><span class="tag live">Live</span></div>
     <div class="box"><b>attendees · certificates</b><span class="small muted">One row per person per seminar; a certificate exists only while the attendee meets the rule (and has paid, for paid seminars).</span><br><span class="tag live">Live</span></div>
@@ -172,7 +172,7 @@ flowchart LR
   B -->|valid| C["3 Clean: trim, title-case, dedupe"]
   C -->|duplicate| X
   C --> D["4 Process: attendance %, eligible?"]
-  D --> E[("5 Store: SQLite + codes")]
+  D --> E[("5 Store: database + codes")]
   E --> F["6 Generate: PDF + goQR"]
   F --> G["Serve: /api, dashboard, /verify"]
   G --> H["Deliver: Brevo + delivery log"]

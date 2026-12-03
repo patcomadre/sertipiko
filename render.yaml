@@ -1,4 +1,13 @@
 # Render Blueprint: New > Blueprint > pick this repository.
+# The free PostgreSQL database keeps data across restarts (the web service's
+# own disk is wiped on every restart). Render free databases expire 30 days
+# after creation; recreate it (or point DATABASE_URL elsewhere) after that.
+databases:
+  - name: sertipiko-db
+    plan: free
+    databaseName: sertipiko
+    user: sertipiko
+
 services:
   - type: web
     name: sertipiko
@@ -15,6 +24,10 @@ services:
         generateValue: true
       - key: APP_BASE_URL
         sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sertipiko-db
+          property: connectionString
       - key: AUTO_SEED
         value: "1"
       - key: EMAIL_API_KEY

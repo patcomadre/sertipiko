@@ -125,6 +125,6 @@ test_unbalanced_braces_and_empty (test_services.TestTemplateRenderer.test_unbala
 test_unknown_placeholder (test_services.TestTemplateRenderer.test_unknown_placeholder) ... ok
 
 ----------------------------------------------------------------------
-Ran 123 tests in 41.114s
+Ran 123 tests in 49.024s
 
 OK

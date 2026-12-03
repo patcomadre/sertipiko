@@ -67,11 +67,7 @@ FEES = {3: 150.0, 6: 250.0, 9: 100.0, 12: 300.0, 15: 200.0, 18: 500.0}
 
 
 def wipe(conn) -> None:
-    for table in ("rejected_rows", "pipeline_runs", "payments", "deliveries", "certificates",
-                  "attendees", "certificate_templates", "seminars", "users"):
-        conn.execute(f"DELETE FROM {table}")
-    conn.execute("DELETE FROM sqlite_sequence")
-    conn.commit()
+    database.wipe(conn)
 
 
 def make_users(conn, rng: random.Random) -> tuple[list[int], list[dict]]:

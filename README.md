@@ -67,7 +67,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 |---|---|
 | Language / runtime | Python 3.12+ (developed on 3.14, deployed on 3.12.8) |
 | Web framework | Flask 3.1 (Jinja2 templates, blueprints) |
-| Database | SQLite (Python `sqlite3`, WAL mode, `?` placeholders) |
+| Database | PostgreSQL on Render (live, via `psycopg`); SQLite locally and in tests. Same `?`-placeholder SQL for both (`services/database.py`) |
 | PDF | fpdf2 2.9 |
 | HTTP client | requests 2.34 (goQR, Brevo, HitPay) |
 | Config | python-dotenv |
@@ -92,6 +92,8 @@ itsdangerous==2.2.0       Flask signed session cookies
 Jinja2==3.1.6             templates
 MarkupSafe==3.0.4         Jinja2 escaping
 pillow==13.0.0            fpdf2 dependency (images, QR PNG)
+psycopg==3.3.9            PostgreSQL driver (live database)
+psycopg-binary==3.3.9     compiled part of psycopg
 python-dotenv==1.2.4      loads .env
 requests==2.34.2          external API calls
 segno==1.6.6              offline QR fallback when goQR is down
@@ -108,7 +110,7 @@ flowchart TB
   U["Users: Organizer · Participant · Public verifier"] -->|HTTPS| H["Render free web service · gunicorn"]
   H --> FE["Frontend: Jinja2 pages · style.css · app.js"]
   FE --> BE["Backend: Flask app · web/ blueprints · pipeline/ · services/ · models/"]
-  BE -->|SQL with ? placeholders| DB[("SQLite: 9 tables + data/ files")]
+  BE -->|SQL with ? placeholders| DB[("PostgreSQL (live) / SQLite (local): 9 tables")]
   BE -->|HTTPS GET| QR["goQR API"]
   BE -->|HTTPS POST| EM["Brevo email API"]
   BE -->|HTTPS + webhook| PAY["HitPay (sandbox)"]
@@ -123,7 +125,7 @@ flowchart LR
   B -->|valid| C["3 Clean: trim, title-case, dedupe"]
   C -->|duplicate email| X
   C --> D["4 Process: attendance %, eligible?"]
-  D --> E[("5 Store: SQLite + certificate codes")]
+  D --> E[("5 Store: database + certificate codes")]
   E --> F["6 Generate: PDF + goQR"]
   F --> G["Serve: /api, dashboard, /verify"]
   G --> H["Deliver: Brevo email + delivery log"]
@@ -244,7 +246,7 @@ Our own API on the live site (`GET /api/payments/status` and `GET /api/payments`
 }
 ```
 
-*(Render's free plan resets the database on restart, so this record disappears after a redeploy; run a new sandbox payment before presenting.)*
+*(This record was made before the live site moved to PostgreSQL, so it was cleared by a restart; run a new sandbox payment before presenting.)*
 
 ## 10. Installation and run
 
@@ -272,7 +274,8 @@ Open http://127.0.0.1:5000. If Windows says the port is not allowed, run `$env:P
 |---|---|---|---|
 | `SECRET_KEY` | long random string | yes (prod) | signs session cookies |
 | `APP_BASE_URL` | `https://sertipiko.onrender.com` | yes (prod) | address put in QR codes and emails |
-| `DATABASE_PATH` | `instance/sertipiko.db` | no | SQLite file |
+| `DATABASE_URL` | `postgresql://…` | live only | hosted PostgreSQL; Render fills it in from `render.yaml`. Blank = use SQLite |
+| `DATABASE_PATH` | `instance/sertipiko.db` | no | SQLite file used when `DATABASE_URL` is blank |
 | `CERT_OUTPUT_DIR` | `data/processed/certificates` | no | where PDFs are saved |
 | `AUTO_SEED` | `1` | no | seed sample data when the database is empty |
 | `EMAIL_API_KEY` | `xkeysib-...` | no | Brevo API key; blank = simulated email |
@@ -335,7 +338,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -v 2> docs/test-results.txt
 ```
 
-123 tests, all passing ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
+123 tests, all passing on SQLite and on PostgreSQL (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
 
 | File | Covers |
 |---|---|
@@ -361,7 +364,7 @@ Platform: **Render** free web service.
 3. In the service's **Environment**, set `APP_BASE_URL` to the live URL, and optionally `EMAIL_API_KEY`/`EMAIL_SENDER` and `HITPAY_API_KEY`/`HITPAY_WEBHOOK_SALT`.
 4. Deploy, then open the URL and test: sign in, import `participants_sample.csv`, send, verify a code, and (if HitPay is on) a sandbox payment.
 
-Free-tier limits we ran into: the service sleeps after 15 minutes (first request takes about a minute, so open it before presenting); there is no permanent disk, so the SQLite file and PDFs reset on every restart. The app handles this by seeding an empty database on start (about 20 seconds, hence `--timeout 120`) and re-rendering PDFs on demand.
+Free-tier limits we ran into: the service sleeps after 15 minutes (first request takes about a minute, so open it before presenting). The web service has no permanent disk, so at first the SQLite file was wiped on every restart and accounts made during a demo disappeared. We moved the live data to Render's free PostgreSQL (`render.yaml` creates it and sets `DATABASE_URL`), which keeps data across restarts; PDFs are still re-rendered on demand. Render's free database expires 30 days after creation. The app seeds an empty database on its first start (about 20 seconds, hence `--timeout 120`).
 
 ## 15. AI slop vs. engineered comparison
 
