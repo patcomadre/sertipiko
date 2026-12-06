@@ -401,6 +401,8 @@ Every member reviewed the code they present and can explain it without AI help.
 
 | Name | GitHub username | Role |
 |---|---|---|
-| John Patrick Mararac Comadre | [`patcomadre`](https://github.com/patcomadre) | Project lead: repository, deployment, pipeline and tests |
-| *Member 2* | `@username` | Backend: REST API, database, certificates, payments |
-| *Member 3* | `@username` | Frontend pages, PDF template, architecture page, deployment |
+| John Patrick Mararac Comadre | [`patcomadre`](https://github.com/patcomadre) | Project lead: pipeline, deployment (Render, PostgreSQL), tests |
+| Rizalyn Cantong | [`rizalyncantong5-cloud`](https://github.com/rizalyncantong5-cloud) | Backend: REST API, database, email (Brevo), payments (HitPay) |
+| Maricar Vinluan | [`maricarvinluan`](https://github.com/maricarvinluan) | Frontend: pages and design, certificate PDF, architecture page, AI slop comparison |
+
+How we work in GitHub (branches, pull requests, commit messages): [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md).
