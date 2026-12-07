@@ -130,6 +130,21 @@ class TestAttendeeAndCertificateApi(AppTestCase):
         self.assertEqual(self.client.get("/api/deliveries?status=nope").status_code, 400)
         self.assertEqual(self.client.post(f"/api/seminars/{self.seminar_id}/deliveries", json={"mode": "x"}).status_code, 400)
 
+    def test_resend_list(self):
+        url = f"/api/seminars/{self.seminar_id}/resend-list"
+        self.assertEqual(self.client.get(url).get_json()["count"], 0)      # nothing sent yet
+        self.client.post("/api/pipeline/runs", json={"seminar_id": self.seminar_id, "csv_text": CSV_TEXT})
+        self.client.post(f"/api/seminars/{self.seminar_id}/deliveries", json={"mode": "all"})
+        data = self.client.get(url).get_json()
+        self.assertEqual(data["count"], 1)                                  # the .invalid address failed
+        self.assertTrue(data["resend_list"][0]["email"].endswith(".invalid"))
+        self.assertTrue(data["resend_list"][0]["code"].startswith("CERT-"))
+        self.assertEqual(self.client.get("/api/seminars/999/resend-list").status_code, 404)
+        self.api_login(OTHER_ORGANIZER)
+        self.assertEqual(self.client.get(url).status_code, 403)             # not their seminar
+        self.client.post("/api/auth/logout", json={})
+        self.assertEqual(self.client.get(url).status_code, 401)             # signed out
+
     def test_pipeline_bad_input(self):
         self.assertEqual(self.client.post("/api/pipeline/runs", json={"seminar_id": "x", "csv_text": "a"}).status_code, 400)
         self.assertEqual(self.client.post("/api/pipeline/runs", json={"seminar_id": self.seminar_id}).status_code, 400)

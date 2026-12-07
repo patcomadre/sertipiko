@@ -186,6 +186,7 @@ Base path `/api`. JSON in, JSON out. Errors always look like `{"error": "message
 | GET | `/api/certificates?seminar_id=` | Your certificates (organizer: your seminars; participant: your email) | – | `200 {"certificates":[...],"count":17}` | signed in |
 | GET | `/api/certificates/<code>` | Public verification (no email shown) | – | `200 {"valid":true,"certificate":{...}}` · `400` bad format/checksum · `404` | public |
 | POST | `/api/seminars/<id>/deliveries` | Email unsent (`all`) or retry failed (`failed`) | `{"mode":"all"}` | `200 {"attempted":3,"sent":0,"simulated":2,"failed":1,"errors":[...]}` | owner |
+| GET | `/api/seminars/<id>/resend-list` | Certificates whose last email failed (fix the address, then resend) | – | `200 {"seminar_id":1,"resend_list":[{"attendee_id":7,"full_name":"...","email":"x@bad.invalid","code":"CERT-0001-..."}],"count":1}` · `403` · `404` | owner |
 | GET | `/api/deliveries?seminar_id=&status=failed` | Delivery log | – | `200 {"deliveries":[...],"count":1}` | organizer |
 | GET | `/api/pipeline/runs` | Your pipeline runs | – | `200 {"runs":[...]}` | organizer |
 | GET | `/api/pipeline/runs/<id>` | One run with rejected rows | – | `200 {"run":{"stages":[...],"rejected_rows":[...]}}` | owner |
