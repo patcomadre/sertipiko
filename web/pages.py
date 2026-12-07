@@ -2,7 +2,7 @@
 import secrets
 from io import BytesIO
 
-from flask import (Blueprint, Response, abort, flash, g, redirect, render_template,
+from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template,
                    request, send_file, url_for)
 
 from config import BASE_DIR
@@ -90,7 +90,17 @@ def compare():
 
 @bp.route("/healthz")
 def healthz():
-    return {"status": "ok"}
+    """Render's health check: the web app answers AND the database answers.
+
+    Render calls this path (render.yaml: healthCheckPath). A 503 tells Render the
+    service is unhealthy, so a deploy whose database is unreachable never goes live.
+    """
+    try:
+        get_db().execute("SELECT 1").fetchone()
+    except Exception as exc:  # SQLite and PostgreSQL raise different error classes
+        current_app.logger.error("Health check failed: database unavailable (%s)", exc)
+        return {"status": "error", "database": "unavailable"}, 503
+    return {"status": "ok", "database": "ok"}
 
 
 # --------------------------------------------------------------- dashboard

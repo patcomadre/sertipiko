@@ -7,6 +7,21 @@ from services import repository
 from tests.helpers import CSV_TEXT, ORGANIZER, PARTICIPANT, AppTestCase
 
 
+class TestHealthCheck(AppTestCase):
+    def test_healthz_reports_database_ok(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok", "database": "ok"})
+
+    def test_healthz_returns_503_when_database_is_down(self):
+        broken = mock.Mock()
+        broken.execute.side_effect = RuntimeError("connection refused")
+        with mock.patch("web.pages.get_db", return_value=broken):
+            response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["database"], "unavailable")
+
+
 class TestPublicPages(AppTestCase):
     def test_public_pages_load(self):
         for url in ("/", "/seminars", "/verify", "/pipeline", "/compare", "/login", "/register",
