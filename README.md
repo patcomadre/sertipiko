@@ -365,6 +365,8 @@ Platform: **Render** free web service.
    Build: `pip install -r requirements.txt` · Start: `gunicorn "app:create_app()" --workers 1 --timeout 120`.
 3. In the service's **Environment**, set `APP_BASE_URL` to the live URL, and optionally `EMAIL_API_KEY`/`EMAIL_SENDER` and `HITPAY_API_KEY`/`HITPAY_WEBHOOK_SALT`.
 4. Deploy, then open the URL and test: sign in, import `participants_sample.csv`, send, verify a code, and (if HitPay is on) a sandbox payment.
+5. Health check: Render calls `/healthz` (`healthCheckPath` in `render.yaml`). It runs `SELECT 1` on the database and answers `200 {"status":"ok","database":"ok"}`, or `503` when the database is unreachable, so a broken deploy never replaces the live one.
+6. Auto-deploy: the **Render GitHub App** must have access to the repository (GitHub → Settings → Applications → Render). Without it, Render cannot see new commits and only manual deploys work; we hit this on December 8 and fixed it by installing the app for `sertipiko` only.
 
 Free-tier limits we ran into: the service sleeps after 15 minutes (first request takes about a minute, so open it before presenting). The web service has no permanent disk, so at first the SQLite file was wiped on every restart and accounts made during a demo disappeared. We moved the live data to Render's free PostgreSQL (`render.yaml` creates it and sets `DATABASE_URL`), which keeps data across restarts; PDFs are still re-rendered on demand. Render's free database expires 30 days after creation. The app seeds an empty database on its first start (about 20 seconds, hence `--timeout 120`).
 
