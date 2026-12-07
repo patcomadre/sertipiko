@@ -222,6 +222,17 @@ def api_send(seminar_id):
     return jsonify(mode=mode, attempted=len(certs), **summary)
 
 
+@bp.get("/seminars/<int:seminar_id>/resend-list")
+@login_required("organizer")
+def api_resend_list(seminar_id):
+    """Certificates whose last email failed, so the organizer can fix the address and resend."""
+    own_seminar(seminar_id)
+    rows = repository.resend_list(get_db(), seminar_id)
+    items = [{"attendee_id": c["attendee_id"], "full_name": c["full_name"], "email": c["email"],
+              "code": c["code"]} for c in rows]
+    return jsonify(seminar_id=seminar_id, resend_list=items, count=len(items))
+
+
 @bp.get("/deliveries")
 @login_required("organizer")
 def api_deliveries():
