@@ -6,7 +6,8 @@ from errors import (AuthError, NotFoundError, PaymentServiceError, PermissionDen
 from pipeline.run import run_pipeline
 from services import certificate_service, repository
 from services.certificate_codes import validate_code
-from services.database import get_db
+from models.user import ROLES
+from services.database import TABLES, count_rows, get_db
 from web.auth import sign_in
 from web.helpers import apply_provider_status, base_url, email_sender, output_dir, payment_gateway
 from web.security import login_required
@@ -267,6 +268,19 @@ def api_run_create():
                           triggered_by=f"api:{g.user.email}", output_dir=output_dir(), base_url=base_url(),
                           render_pdfs=bool(data.get("render_pdfs", False)))
     return jsonify(run=result), (201 if result["status"] == "done" else 422)
+
+
+# ---------------------------------------------------------------- stats
+
+@bp.get("/stats")
+def api_stats():
+    """Sample-data check: users per role and records per table (counts only, no personal data)."""
+    conn = get_db()
+    users_per_role = {}
+    for role in ROLES:
+        users_per_role[role] = conn.execute("SELECT COUNT(*) FROM users WHERE role = ?", (role,)).fetchone()[0]
+    records_per_table = {table: count_rows(conn, table) for table in TABLES}
+    return jsonify(users_per_role=users_per_role, records_per_table=records_per_table)
 
 
 # ---------------------------------------------------------------- payments
