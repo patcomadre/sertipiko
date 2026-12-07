@@ -32,6 +32,17 @@ class TestAuthApi(AppTestCase):
         self.assertEqual(self.client.post("/api/users", data="x", content_type="text/plain").status_code, 400)
 
 
+class TestStatsApi(AppTestCase):
+    def test_stats_counts_roles_and_tables(self):
+        response = self.client.get("/api/stats")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(set(data["users_per_role"]), {"organizer", "participant"})
+        self.assertGreaterEqual(data["users_per_role"]["organizer"], 1)
+        self.assertIn("seminars", data["records_per_table"])
+        self.assertNotIn("email", json.dumps(data))   # counts only, no personal data
+
+
 class TestSeminarApi(AppTestCase):
     def test_public_list_and_get(self):
         data = self.client.get("/api/seminars").get_json()

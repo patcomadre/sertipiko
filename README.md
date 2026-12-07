@@ -190,6 +190,7 @@ Base path `/api`. JSON in, JSON out. Errors always look like `{"error": "message
 | GET | `/api/pipeline/runs` | Your pipeline runs | – | `200 {"runs":[...]}` | organizer |
 | GET | `/api/pipeline/runs/<id>` | One run with rejected rows | – | `200 {"run":{"stages":[...],"rejected_rows":[...]}}` | owner |
 | POST | `/api/pipeline/runs` | Run the pipeline on CSV text | `{"seminar_id":1,"csv_text":"full_name,email,attended_minutes\n...","render_pdfs":false}` | `201 {"run":{...}}` · `422` if a stage failed | owner |
+| GET | `/api/stats` | Users per role and records per table (sample-data check) | – | `200 {"users_per_role":{"organizer":25,"participant":40},"records_per_table":{"seminars":25,...}}` | public |
 | GET | `/api/payments/status` | Is online payment on? | – | `200 {"provider":"hitpay","enabled":true,"mode":"sandbox","message":"Sandbox: no real money moves."}` | public |
 | GET | `/api/payments` | Your payments | – | `200 {"payments":[...]}` | signed in |
 | POST | `/api/payments/hitpay/webhook` | HitPay event webhook (`payment_request.completed`) | HitPay's JSON + `Hitpay-Signature` header | `200 {"status":"paid"}` · `401` bad signature | HitPay |
