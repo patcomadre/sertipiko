@@ -49,6 +49,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 | Email delivery (Brevo, or simulated outbox), delivery log, resend list | Seminar page → *Send certificates* |
 | Participant self-registration and HitPay sandbox fee payment | `/seminars/<id>`, participant dashboard |
 | REST API used by tests and REST clients | `/api/*` (section 8) |
+| Attendance distribution chart (who earned a certificate per attendance band) | Seminar page; `models/seminar.py::attendance_distribution` |
 | Light and dark mode, phone layout | all pages |
 
 **Screenshots**
@@ -139,6 +140,8 @@ flowchart LR
 | 4 Process (`pipeline/process.py`) | clean rows → rows with `attendance_pct` and `eligible`; stats |
 | 5 Store (`pipeline/store.py`) | processed rows → attendees upserted; certificate codes issued/withdrawn in one transaction |
 | 6 Generate (`pipeline/generate.py`) | issued codes → one PDF each (optional; otherwise rendered on first download) |
+
+Serve and visualize: results are exposed through `/api/*`, the `/pipeline` page (last run per stage) and the attendance distribution chart on each seminar page.
 
 Run it: `python -m pipeline.run` (sample CSV into seminar 1). Details and a worked example: [`docs/pipeline.md`](docs/pipeline.md). Every run is shown on `/pipeline`.
 
@@ -340,13 +343,13 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -v 2> docs/test-results.txt
 ```
 
-123 tests, all passing on SQLite and on PostgreSQL (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
+130 tests, all passing on SQLite and on PostgreSQL (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
 
 | File | Covers |
 |---|---|
 | `tests/test_pipeline_stages.py` | every stage: positive, negative and boundary cases (for example exactly 80% passes, 79% fails; 0 and full duration pass, +1 fails); base class `execute()` |
 | `tests/test_pipeline_run.py` | whole run, run log, JSONL/CSV reports, failed stage stops the run |
-| `tests/test_models.py` | constructors, inherited and overridden methods, private password hash |
+| `tests/test_models.py` | constructors, inherited and overridden methods, private password hash, attendance chart bands |
 | `tests/test_services.py` | codes and checksums, template placeholders, PDF render and recursion, goQR / Brevo / HitPay with mocks (success, timeout, HTTP error, 429) |
 | `tests/test_repository.py` | validation, duplicates (409), SQL injection stays text, certificate issue/withdraw, payments, delivery log and resend list, ZIP |
 | `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token |
@@ -384,7 +387,7 @@ See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Un
 | Accessibility | grey on purple, unlabeled inputs | labels, focus rings, linked error messages, skip link |
 | Responsiveness | fixed 1200 px widths | fluid; tables become cards on phones |
 | Performance | list duplicate check, connection per row | set lookups, one transaction per import |
-| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 123 unit tests |
+| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 130 unit tests |
 | Documentation | none | README, pipeline.md, architecture page |
 
 | Before (AI slop) | After (engineered) |
@@ -397,7 +400,6 @@ See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Un
 | Tool | Used for |
 |---|---|
 | Claude Code (Anthropic) | scaffolding the project structure, first drafts of modules, tests and documentation, screenshots, and the GitHub/Render setup; the group reviewed, ran and edited the result |
-| *(add others you used, e.g. Antigravity CLI, Impeccable, UI UX Pro Max)* | *(what for)* |
 
 Every member reviewed the code they present and can explain it without AI help.
 

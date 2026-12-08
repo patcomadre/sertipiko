@@ -26,6 +26,24 @@
   <div class="stat {% if resend %}alert{% endif %}"><div class="label">Resend list</div><div class="value">{{ resend|length }}</div></div>
 </div>
 
+<section class="card" style="margin-bottom:1.5rem" aria-labelledby="chart-title">
+  <div class="card-head"><h2 id="chart-title">Attendance distribution</h2>
+    <span class="muted small">Gold = earned a certificate (at least {{ required }} of {{ seminar.duration_minutes }} min)</span></div>
+  {% if attendees %}
+  <div class="bar-chart" role="img" aria-label="Attendees per attendance band: {% for b in distribution %}{{ b.label }} {{ b.count }}{{ ', ' if not loop.last }}{% endfor %}">
+    {% for b in distribution %}
+    <div class="bar-col">
+      <span class="bar-value">{{ b.count }}</span>
+      <div class="bar-track"><div class="bar" style="height:{{ b.pct_of_max }}%">
+        {% if b.count %}<div class="bar-ok" style="height:{{ (b.eligible * 100 // b.count) }}%"></div>{% endif %}
+      </div></div>
+      <span class="bar-label small muted">{{ b.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">The chart appears after you import attendance.</p>{% endif %}
+</section>
+
 <div class="grid grid-2">
   <section class="card" aria-labelledby="import-title">
     <h2 id="import-title">1. Import attendance</h2>

@@ -2,7 +2,8 @@
 import unittest
 
 from errors import ValidationError
-from models import Attendee, Certificate, Organizer, Participant, Seminar, User, format_hours
+from models import (Attendee, Certificate, Organizer, Participant, Seminar, User, attendance_distribution,
+                    format_hours)
 
 
 def fake_row(role="organizer", user_id=1):
@@ -46,6 +47,28 @@ class TestUsers(unittest.TestCase):
         self.assertEqual(participant.to_dict()["role"], "participant")
         self.assertEqual(participant.home_endpoint(), "pages.dashboard")  # overridden
         self.assertEqual(User(1, "", "x@x.co").home_endpoint(), "pages.index")
+
+
+class TestAttendanceDistribution(unittest.TestCase):
+    def setUp(self):
+        self.seminar = Seminar(1, "T", "2026-01-01", 100, 80)
+
+    def test_counts_each_band_and_eligible(self):
+        bands = attendance_distribution([0, 19, 20, 79, 80, 100], self.seminar)
+        self.assertEqual([b["count"] for b in bands], [2, 1, 0, 1, 2])
+        self.assertEqual(bands[-1]["eligible"], 2)
+        self.assertEqual(bands[3]["eligible"], 0)          # 79% is one minute short
+        self.assertEqual(bands[0]["label"], "0-19%")
+        self.assertEqual(bands[-1]["label"], "80-100%")    # 100% lands in the last band
+
+    def test_empty_list_gives_zero_bars(self):
+        bands = attendance_distribution([], self.seminar)
+        self.assertEqual(sum(b["count"] for b in bands), 0)
+        self.assertTrue(all(b["pct_of_max"] == 0 for b in bands))
+
+    def test_bad_step_raises(self):
+        with self.assertRaises(ValueError):
+            attendance_distribution([10], self.seminar, step=30)
 
 
 class TestSeminarRules(unittest.TestCase):
