@@ -6,6 +6,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    request, send_file, url_for)
 
 from config import BASE_DIR
+from models import Seminar, attendance_distribution
 from errors import (CertificateCodeError, NotFoundError, PaymentServiceError, QRServiceError,
                     SertipikoError)
 from pipeline.acquire import decode_upload
@@ -171,6 +172,7 @@ def seminar_detail(seminar_id):
         undelivered=len(repository.undelivered(conn, seminar_id)),
         runs=repository.list_runs(conn, seminar_id=seminar_id, limit=5),
         email_mode=email_sender().provider,
+        distribution=attendance_distribution([a["attended_minutes"] for a in attendees], Seminar.from_row(seminar)),
     )
 
 

@@ -55,6 +55,33 @@ class Attendee:
         return self.attended_minutes >= seminar.required_minutes()
 
 
+def attendance_distribution(minutes_list: list[int], seminar: Seminar, step: int = 20) -> list[dict]:
+    """Group attendees into attendance-% bands for the seminar page chart.
+
+    Returns one dict per band, e.g. {"label": "80-100%", "count": 12, "eligible": 12,
+    "pct_of_max": 100}. 100% falls into the last band. "eligible" counts the people
+    in that band who stayed long enough for a certificate.
+    """
+    if step <= 0 or 100 % step:
+        raise ValueError("step must divide 100")
+    band_count = 100 // step
+    bands = [{"label": f"{i * step}-{(i + 1) * step - (0 if i == band_count - 1 else 1)}%",
+              "count": 0, "eligible": 0} for i in range(band_count)]
+    required = seminar.required_minutes()
+    for minutes in minutes_list:
+        if seminar.duration_minutes <= 0:
+            continue
+        pct = min(minutes * 100 // seminar.duration_minutes, 100)
+        band = bands[min(pct // step, band_count - 1)]
+        band["count"] += 1
+        if minutes >= required:
+            band["eligible"] += 1
+    biggest = max((b["count"] for b in bands), default=0)
+    for band in bands:
+        band["pct_of_max"] = round(band["count"] / biggest * 100) if biggest else 0
+    return bands
+
+
 def format_hours(minutes: int) -> str:
     """Turn 150 into '2 hours and 30 minutes' (uses // and %)."""
     hours, mins = minutes // 60, minutes % 60
