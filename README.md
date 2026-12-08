@@ -352,8 +352,8 @@ python -m unittest discover -s tests -v 2> docs/test-results.txt
 | `tests/test_models.py` | constructors, inherited and overridden methods, private password hash, attendance chart bands |
 | `tests/test_services.py` | codes and checksums, template placeholders, PDF render and recursion, goQR / Brevo / HitPay with mocks (success, timeout, HTTP error, 429) |
 | `tests/test_repository.py` | validation, duplicates (409), SQL injection stays text, certificate issue/withdraw, payments, delivery log and resend list, ZIP |
-| `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token |
-| `tests/test_pages.py` | sign-up/sign-in, CSRF, open redirect, organizer workflow end to end, participant pay flow |
+| `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token, `/api/stats`, resend list (401/403/404) |
+| `tests/test_pages.py` | sign-up/sign-in, CSRF, open redirect, organizer workflow end to end, participant pay flow, `/healthz` with the database up and down (mocked) |
 
 Every custom exception is checked with `assertRaises`.
 
