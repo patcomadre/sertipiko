@@ -2,6 +2,7 @@ test_attendee_crud (test_api.TestAttendeeAndCertificateApi.test_attendee_crud) .
 test_participant_sees_only_own_certificates (test_api.TestAttendeeAndCertificateApi.test_participant_sees_only_own_certificates) ... ok
 test_pipeline_bad_input (test_api.TestAttendeeAndCertificateApi.test_pipeline_bad_input) ... ok
 test_pipeline_run_then_verify_and_deliver (test_api.TestAttendeeAndCertificateApi.test_pipeline_run_then_verify_and_deliver) ... ok
+test_resend_list (test_api.TestAttendeeAndCertificateApi.test_resend_list) ... ok
 test_login_logout_and_me (test_api.TestAuthApi.test_login_logout_and_me) ... ok
 test_register_validation_and_conflict (test_api.TestAuthApi.test_register_validation_and_conflict) ... ok
 test_wrong_password (test_api.TestAuthApi.test_wrong_password) ... ok
@@ -13,6 +14,10 @@ test_form_post_without_json_or_token_is_blocked (test_api.TestSeminarApi.test_fo
 test_permissions (test_api.TestSeminarApi.test_permissions) ... ok
 test_public_list_and_get (test_api.TestSeminarApi.test_public_list_and_get) ... ok
 test_template_get_and_put (test_api.TestSeminarApi.test_template_get_and_put) ... ok
+test_stats_counts_roles_and_tables (test_api.TestStatsApi.test_stats_counts_roles_and_tables) ... ok
+test_bad_step_raises (test_models.TestAttendanceDistribution.test_bad_step_raises) ... ok
+test_counts_each_band_and_eligible (test_models.TestAttendanceDistribution.test_counts_each_band_and_eligible) ... ok
+test_empty_list_gives_zero_bars (test_models.TestAttendanceDistribution.test_empty_list_gives_zero_bars) ... ok
 test_attendance_pct_capped_and_zero_duration (test_models.TestSeminarRules.test_attendance_pct_capped_and_zero_duration) ... ok
 test_attendee_eligibility_boundary (test_models.TestSeminarRules.test_attendee_eligibility_boundary) ... ok
 test_certificate_summary (test_models.TestSeminarRules.test_certificate_summary) ... ok
@@ -30,6 +35,9 @@ test_login_wrong_password_and_missing_csrf (test_pages.TestAuthPages.test_login_
 test_open_redirect_blocked (test_pages.TestAuthPages.test_open_redirect_blocked) ... ok
 test_register_shows_validation_messages (test_pages.TestAuthPages.test_register_shows_validation_messages) ... ok
 test_register_then_dashboard (test_pages.TestAuthPages.test_register_then_dashboard) ... ok
+test_healthz_reports_database_ok (test_pages.TestHealthCheck.test_healthz_reports_database_ok) ... ok
+test_healthz_returns_503_when_database_is_down (test_pages.TestHealthCheck.test_healthz_returns_503_when_database_is_down) ... [2026-12-08 10:58:07,328] ERROR in pages: Health check failed: database unavailable (connection refused)
+ok
 test_create_edit_delete_seminar_and_template (test_pages.TestOrganizerWorkflow.test_create_edit_delete_seminar_and_template) ... ok
 test_import_send_resend_download (test_pages.TestOrganizerWorkflow.test_import_send_resend_download) ... ok
 test_participant_cannot_open_management_or_others_pdf (test_pages.TestOrganizerWorkflow.test_participant_cannot_open_management_or_others_pdf) ... ok
@@ -125,6 +133,6 @@ test_unbalanced_braces_and_empty (test_services.TestTemplateRenderer.test_unbala
 test_unknown_placeholder (test_services.TestTemplateRenderer.test_unknown_placeholder) ... ok
 
 ----------------------------------------------------------------------
-Ran 123 tests in 49.024s
+Ran 130 tests in 47.124s
 
 OK
