@@ -11,7 +11,7 @@ from errors import (CertificateCodeError, NotFoundError, PaymentServiceError, QR
                     SertipikoError)
 from pipeline.acquire import decode_upload
 from pipeline.run import run_pipeline
-from services import certificate_service, repository
+from services import attendee_export, certificate_service, repository
 from services.certificate_codes import validate_code
 from services.database import count_rows, get_db
 from services.pdf_renderer import render_certificate
@@ -373,6 +373,18 @@ def certificates_zip(seminar_id):
     name = "".join(ch if ch.isalnum() else "_" for ch in seminar["title"])[:40]
     return send_file(BytesIO(data), mimetype="application/zip", as_attachment=True,
                      download_name=f"certificates_{name}.zip")
+
+
+@bp.route("/seminars/<int:seminar_id>/attendees.csv")
+@login_required("organizer")
+def attendees_csv(seminar_id):
+    seminar = owned_seminar(seminar_id)
+    attendees = repository.list_attendees(get_db(), seminar_id)
+    # utf-8-sig adds a BOM so Excel shows names like "Peña" correctly.
+    data = attendee_export.build_attendees_csv(attendees).encode("utf-8-sig")
+    filename = attendee_export.export_filename(seminar["title"])
+    return Response(data, mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @bp.route("/certificates/<code>.pdf")
