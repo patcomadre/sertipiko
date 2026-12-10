@@ -7,6 +7,7 @@ Ayon sa rubric, **15 points bawat member** ang GitHub contribution: kailangang m
 | John Patrick Comadre | `patcomadre` | Project lead: pipeline, deployment (Render, PostgreSQL), tests |
 | Rizalyn Cantong | `rizalyncantong5-cloud` | Backend: REST API, database, email (Brevo), payments (HitPay) |
 | Maricar Vinluan | `maricarvinluan` | Frontend: pages at design, certificate PDF, architecture page, AI slop comparison |
+| Jasmine Joy Prado | `jasminejoyprado` | Reports at file output: attendee CSV export, tests nito |
 
 ---
 
@@ -78,7 +79,10 @@ Totoong pagbabago ang bawat isa: nagdadagdag o nagpapaganda ng system, at kayang
 - `style:` empty states at loading text sa participant dashboard.
 - `docs:` idagdag sa README ang screenshots ng sandbox payment (Pay button, HitPay checkout, paid record).
 
+**Jasmine (reports at file output)**
+- `feat:` CSV export ng attendee list ng isang seminar (`/seminars/<id>/attendees.csv`, `services/attendee_export.py`).
+- `test:` tests nito sa `tests/test_attendee_export.py`.
+
 **John Patrick (lead)**
-- `feat:` CSV export ng attendee list ng isang seminar.
 - `docs:` slides at ang hatian ng presentation.
-- Review at merge ng pull requests ng dalawa.
+- Review at merge ng pull requests ng iba.
