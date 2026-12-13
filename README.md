@@ -50,6 +50,7 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 | Participant self-registration and HitPay sandbox fee payment | `/seminars/<id>`, participant dashboard |
 | REST API used by tests and REST clients | `/api/*` (section 8) |
 | Attendance distribution chart (who earned a certificate per attendance band) | Seminar page; `models/seminar.py::attendance_distribution` |
+| Attendee list export to CSV (attendance %, payment, certificate code, delivery), safe to open in Excel | Seminar page → *Download attendee list (CSV)*; `services/attendee_export.py` |
 | Light and dark mode, phone layout | all pages |
 
 **Screenshots**
@@ -160,7 +161,7 @@ Run it: `python -m pipeline.run` (sample CSV into seminar 1). Details and a work
 | Sets | `pipeline/clean.py` · `clean_rows()` (`seen_emails`); `services/repository.py` · `existing_codes()` + `certificate_codes.generate_unique_code()`; `services/database.py` · `count_rows()` (allowed tables) | duplicate detection, membership checks |
 | Functions and modules (packages) | `pipeline/`, `services/`, `models/`, `web/`, `scripts/` | one module per pipeline stage, services split by job |
 | Exceptions: custom classes, `try/except/else/finally` | `errors.py` (13 classes); `pipeline/base.py` · `PipelineStage.execute()` (all four clauses); `services/qr_service.py` · `get_qr_png()` (`else`); `pipeline/run.py` · `main()` (`finally`) | stage failures logged, friendly messages, API error JSON |
-| File input/output | read: `pipeline/acquire.py` · `AcquireStage.run()` (CSV), `services/database.py` · `init_db()` (schema.sql); write: `pipeline/run.py` · `write_reports()` (JSONL + CSV), `pipeline/generate.py` (PDFs), `services/email_service.py` · `SimulatedEmailSender.send()` (outbox), `services/qr_service.py` (QR cache) | input CSVs, logs, reports, certificates |
+| File input/output | read: `pipeline/acquire.py` · `AcquireStage.run()` (CSV), `services/database.py` · `init_db()` (schema.sql); write: `pipeline/run.py` · `write_reports()` (JSONL + CSV), `pipeline/generate.py` (PDFs), `services/email_service.py` · `SimulatedEmailSender.send()` (outbox), `services/qr_service.py` (QR cache), `services/attendee_export.py` · `build_attendees_csv()` (CSV download) | input CSVs, logs, reports, certificates |
 | Recursion | `services/pdf_renderer.py` · `fit_font_size()` | shrinks a long attendee name 2 pt at a time until it fits the certificate; base cases: it fits, or the minimum size is reached |
 | Classes, objects, constructors, instance variables, methods | `models/user.py` · `User.__init__`; `models/seminar.py`; `services/payment_service.py` · `HitPayGateway`; `pipeline/acquire.py` · `AcquireStage.__init__` | domain models and service classes |
 | Access modifiers | `User.__password_hash` (private, name-mangled); `HitPayGateway._api_key`, `HitPayGateway._webhook_salt`, `BrevoEmailSender._api_key`, `AcquireStage._path` (protected) | secrets never leave their object |
@@ -346,7 +347,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -v 2> docs/test-results.txt
 ```
 
-130 tests, all passing on SQLite and on PostgreSQL (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
+142 tests, all passing on SQLite and on PostgreSQL (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
 
 | File | Covers |
 |---|---|
@@ -356,6 +357,7 @@ python -m unittest discover -s tests -v 2> docs/test-results.txt
 | `tests/test_services.py` | codes and checksums, template placeholders, PDF render and recursion, goQR / Brevo / HitPay with mocks (success, timeout, HTTP error, 429) |
 | `tests/test_repository.py` | validation, duplicates (409), SQL injection stays text, certificate issue/withdraw, payments, delivery log and resend list, ZIP |
 | `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token, `/api/stats`, resend list (401/403/404) |
+| `tests/test_attendee_export.py` | attendee CSV export: header and rows, blank cells, commas and quotes, Excel formula cells neutralized, `TypeError` on bad input, file name; download route (owner 200, other organizer and participant 403, signed out → login, unknown seminar 404) |
 | `tests/test_pages.py` | sign-up/sign-in, CSRF, open redirect, organizer workflow end to end, participant pay flow, `/healthz` with the database up and down (mocked) |
 
 Every custom exception is checked with `assertRaises`.
@@ -390,7 +392,7 @@ See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Un
 | Accessibility | grey on purple, unlabeled inputs | labels, focus rings, linked error messages, skip link |
 | Responsiveness | fixed 1200 px widths | fluid; tables become cards on phones |
 | Performance | list duplicate check, connection per row | set lookups, one transaction per import |
-| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 130 unit tests |
+| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 142 unit tests |
 | Documentation | none | README, pipeline.md, architecture page |
 
 | Before (AI slop) | After (engineered) |
@@ -413,5 +415,6 @@ Every member reviewed the code they present and can explain it without AI help.
 | John Patrick Mararac Comadre | [`patcomadre`](https://github.com/patcomadre) | Project lead: pipeline, deployment (Render, PostgreSQL), tests |
 | Rizalyn Cantong | [`rizalyncantong5-cloud`](https://github.com/rizalyncantong5-cloud) | Backend: REST API, database, email (Brevo), payments (HitPay) |
 | Maricar Vinluan | [`maricarvinluan`](https://github.com/maricarvinluan) | Frontend: pages and design, certificate PDF, architecture page, AI slop comparison |
+| Jasmine Joy Prado | [`jasminejoyprado`](https://github.com/jasminejoyprado) | Reports and file output: attendee CSV export, its tests |
 
 How we work in GitHub (branches, pull requests, commit messages): [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md).

@@ -93,6 +93,7 @@
   <div class="card-head"><h2 id="att-title">Attendees</h2>
     <span class="muted small">{{ seminar.certificate_count }} of {{ attendees|length }} earned a certificate</span></div>
   {% if attendees %}
+  <p style="margin:.5rem 0"><a class="btn btn-sm" href="{{ url_for('pages.attendees_csv', seminar_id=seminar.id) }}">Download attendee list (CSV)</a></p>
   <div class="table-wrap">
     <table class="responsive">
       <thead><tr><th>Name</th><th>Email</th><th class="num">Minutes</th><th>Fee</th><th>Certificate</th><th>Email status</th><th><span class="sr-only">Actions</span></th></tr></thead>
