@@ -6,6 +6,7 @@ from fpdf.enums import XPos, YPos
 
 from errors import QRServiceError, ValidationError
 from services import qr_service
+from services.signature_image import signature_bytes
 from services.template_renderer import render
 
 PAGE_W, PAGE_H = 297, 210  # A4 landscape in millimetres
@@ -102,6 +103,11 @@ def render_certificate(data: dict, fetch_qr=None) -> bytes:
     pdf.set_text_color(50, 50, 50)
     pdf.set_xy(40, 98)
     pdf.multi_cell(PAGE_W - 80, 7, body_text, align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+    # Signature image (uploaded by the organizer), sitting on the signatory line
+    signature = signature_bytes(data.get("signature_png"))
+    if signature:
+        pdf.image(BytesIO(signature), x=50, y=143, w=60, h=18, keep_aspect_ratio=True)
 
     # Signatory
     if data.get("signatory_name"):

@@ -51,6 +51,8 @@ Import an attendance sheet, and Sertipiko issues verifiable PDF certificates to 
 | REST API used by tests and REST clients | `/api/*` (section 8) |
 | Attendance distribution chart (who earned a certificate per attendance band) | Seminar page; `models/seminar.py::attendance_distribution` |
 | Attendee list export to CSV (attendance %, payment, certificate code, delivery), safe to open in Excel | Seminar page → *Download attendee list (CSV)*; `services/attendee_export.py` |
+| Color-coded import results: attendee rows are green (certificate), yellow (waiting for fee) or red (below the minimum), and rejected CSV rows are red (Validate) or yellow (duplicate removed by Clean), each with a legend | Seminar page → *Attendees*; Pipeline page → *Rejected rows* |
+| Signature image (Sgd.) on the certificate: the organizer uploads a scan or photo, the white paper is made transparent, and the signature sits above the signatory line | Template editor → *Signature image (Sgd.)*; `services/signature_image.py` |
 | Light and dark mode, phone layout | all pages |
 
 **Screenshots**
@@ -347,7 +349,7 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s tests -v 2> docs/test-results.txt
 ```
 
-142 tests, all passing on SQLite and on PostgreSQL (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
+155 tests, all passing on SQLite (`set TEST_DATABASE_URL=postgresql://…` runs the same suite on Postgres) ([`docs/test-results.txt`](docs/test-results.txt)). External APIs are always replaced with `unittest.mock.patch`, so tests never need the internet.
 
 | File | Covers |
 |---|---|
@@ -358,6 +360,7 @@ python -m unittest discover -s tests -v 2> docs/test-results.txt
 | `tests/test_repository.py` | validation, duplicates (409), SQL injection stays text, certificate issue/withdraw, payments, delivery log and resend list, ZIP |
 | `tests/test_api.py` | every endpoint with the Flask test client: status codes, JSON, permissions, webhook token, `/api/stats`, resend list (401/403/404) |
 | `tests/test_attendee_export.py` | attendee CSV export: header and rows, blank cells, commas and quotes, Excel formula cells neutralized, `TypeError` on bad input, file name; download route (owner 200, other organizer and participant 403, signed out → login, unknown seminar 404) |
+| `tests/test_color_and_signature.py` | signature image: paper made transparent and trimmed, JPG accepted, empty/too large/non-image/GIF/blank paper rejected; old database gets the new column; signature reaches the PDF; upload, preview and remove in the template editor, a bad file saves nothing, other organizer 403; attendee and rejected rows colored by status |
 | `tests/test_pages.py` | sign-up/sign-in, CSRF, open redirect, organizer workflow end to end, participant pay flow, `/healthz` with the database up and down (mocked) |
 
 Every custom exception is checked with `assertRaises`.
@@ -392,7 +395,7 @@ See `/compare` on the live site and [`ai-slop/README.md`](ai-slop/README.md). Un
 | Accessibility | grey on purple, unlabeled inputs | labels, focus rings, linked error messages, skip link |
 | Responsiveness | fixed 1200 px widths | fluid; tables become cards on phones |
 | Performance | list duplicate check, connection per row | set lookups, one transaction per import |
-| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 142 unit tests |
+| Tests | 0 of 9 checks pass (`python ai-slop/run_slop_tests.py`) | 9 of 9, plus 155 unit tests |
 | Documentation | none | README, pipeline.md, architecture page |
 
 | Before (AI slop) | After (engineered) |

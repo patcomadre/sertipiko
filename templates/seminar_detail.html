@@ -94,12 +94,19 @@
     <span class="muted small">{{ seminar.certificate_count }} of {{ attendees|length }} earned a certificate</span></div>
   {% if attendees %}
   <p style="margin:.5rem 0"><a class="btn btn-sm" href="{{ url_for('pages.attendees_csv', seminar_id=seminar.id) }}">Download attendee list (CSV)</a></p>
+  {% set n_ok = attendees|selectattr('code')|list|length %}
+  {% set n_below = attendees|rejectattr('code')|selectattr('attended_minutes', 'lt', required)|list|length %}
+  <ul class="legend small" aria-label="Row colors">
+    <li><span class="swatch swatch-ok" aria-hidden="true"></span>Green: certificate issued ({{ n_ok }})</li>
+    <li><span class="swatch swatch-warn" aria-hidden="true"></span>Yellow: attended enough, waiting for fee ({{ attendees|length - n_ok - n_below }})</li>
+    <li><span class="swatch swatch-bad" aria-hidden="true"></span>Red: below {{ seminar.min_attendance_pct }}%, no certificate ({{ n_below }})</li>
+  </ul>
   <div class="table-wrap">
     <table class="responsive">
       <thead><tr><th>Name</th><th>Email</th><th class="num">Minutes</th><th>Fee</th><th>Certificate</th><th>Email status</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
       {% for a in attendees %}
-        <tr>
+        <tr class="{{ 'row-ok' if a.code else ('row-bad' if a.attended_minutes < required else 'row-warn') }}">
           <td data-label="Name"><strong>{{ a.full_name }}</strong>{% if a.affiliation %}<br><span class="muted small">{{ a.affiliation }}</span>{% endif %}</td>
           <td data-label="Email" class="small">{{ a.email }}</td>
           <td data-label="Minutes" class="num">{{ a.attended_minutes }}</td>

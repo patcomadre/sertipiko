@@ -141,7 +141,25 @@ def init_db(conn) -> None:
     path = PG_SCHEMA_PATH if is_postgres(conn) else SCHEMA_PATH
     with open(path, encoding="utf-8") as fh:
         conn.executescript(fh.read())
+    add_missing_columns(conn)
     conn.commit()
+
+
+# Columns added after the first release. CREATE TABLE IF NOT EXISTS leaves an
+# existing table alone, so a database made before then gets them here.
+LATER_COLUMNS = (
+    ("certificate_templates", "signature_png", "TEXT NOT NULL DEFAULT ''"),
+)
+
+
+def add_missing_columns(conn) -> None:
+    for table, column, definition in LATER_COLUMNS:
+        if is_postgres(conn):
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}")
+        else:
+            existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            if column not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def wipe(conn) -> None:

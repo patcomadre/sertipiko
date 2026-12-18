@@ -44,10 +44,15 @@ flowchart LR
 
   {% if show_rows and selected.rejected_rows %}
   <h3 style="margin-top:1.25rem">Rejected rows</h3>
+  <ul class="legend small" aria-label="Row colors">
+    <li><span class="swatch swatch-bad" aria-hidden="true"></span>Red: invalid row, rejected by Validate (fix the value and import again)</li>
+    <li><span class="swatch swatch-warn" aria-hidden="true"></span>Yellow: duplicate email, removed by Clean (the first row was kept)</li>
+  </ul>
   <div class="table-wrap"><table class="responsive">
     <thead><tr><th class="num">CSV line</th><th>Stage</th><th>Reason</th><th>Row</th></tr></thead>
     <tbody>{% for r in selected.rejected_rows %}
-      <tr><td data-label="CSV line" class="num">{{ r.row_number }}</td><td data-label="Stage">{{ r.stage }}</td>
+      <tr class="{{ 'row-warn' if r.stage == 'Clean' else 'row-bad' }}"><td data-label="CSV line" class="num">{{ r.row_number }}</td>
+        <td data-label="Stage"><span class="badge {{ 'badge-warn' if r.stage == 'Clean' else 'badge-bad' }}">{{ r.stage }}</span></td>
         <td data-label="Reason">{{ r.reason }}</td>
         <td data-label="Row" class="small mono">{{ r.raw.full_name or '(blank)' }} · {{ r.raw.email or '(blank)' }} · {{ r.raw.attended_minutes }}</td></tr>
     {% endfor %}</tbody></table></div>

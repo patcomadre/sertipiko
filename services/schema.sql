@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS certificate_templates (
     body            TEXT    NOT NULL,
     signatory_name  TEXT    NOT NULL DEFAULT '',
     signatory_title TEXT    NOT NULL DEFAULT '',
-    accent_color    TEXT    NOT NULL DEFAULT '#1f4e79'
+    accent_color    TEXT    NOT NULL DEFAULT '#1f4e79',
+    signature_png   TEXT    NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS attendees (

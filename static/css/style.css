@@ -201,12 +201,31 @@ th, td { text-align: left; padding: .7rem .85rem; border-bottom: 1px solid var(-
 th { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--gold-text); background: rgba(8, 15, 38, .45); white-space: nowrap; border-bottom: 1px solid var(--line); }
 tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: rgba(227, 180, 80, .05); }
+/* Color-coded rows: a stripe on the first cell plus a soft tint */
+tr.row-ok td { background: rgba(127, 211, 155, .06); }
+tr.row-warn td { background: rgba(243, 198, 107, .07); }
+tr.row-bad td { background: rgba(244, 160, 160, .07); }
+tr.row-ok td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
+tr.row-warn td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+tr.row-bad td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
+.signature-preview { background: #fff; border-radius: 8px; padding: .5rem; display: inline-block; margin-bottom: .4rem; }
+.signature-preview img { display: block; max-width: 240px; max-height: 80px; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding: 0; margin: .5rem 0 .75rem; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: .45rem; }
+.swatch { width: .85rem; height: .85rem; border-radius: 3px; display: inline-block; }
+.swatch-ok { background: var(--ok); }
+.swatch-warn { background: var(--warn); }
+.swatch-bad { background: var(--bad); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   table.responsive thead { display: none; }
   table.responsive tr { display: block; border-bottom: 1px solid var(--line); padding: .5rem 0; }
   table.responsive td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .35rem .85rem; text-align: right; }
   table.responsive td::before { content: attr(data-label); font-weight: 600; color: var(--muted); text-align: left; }
+  table.responsive tr.row-ok { box-shadow: inset 4px 0 0 var(--ok); }
+  table.responsive tr.row-warn { box-shadow: inset 4px 0 0 var(--warn); }
+  table.responsive tr.row-bad { box-shadow: inset 4px 0 0 var(--bad); }
+  table.responsive tr[class^="row-"] td:first-child { box-shadow: none; }
 }
 
 /* ---------- home ---------- */

@@ -11,7 +11,7 @@ from errors import (CertificateCodeError, NotFoundError, PaymentServiceError, QR
                     SertipikoError)
 from pipeline.acquire import decode_upload
 from pipeline.run import run_pipeline
-from services import attendee_export, certificate_service, repository
+from services import attendee_export, certificate_service, repository, signature_image
 from services.certificate_codes import validate_code
 from services.database import count_rows, get_db
 from services.pdf_renderer import render_certificate
@@ -209,11 +209,20 @@ def seminar_delete(seminar_id):
 def template_edit(seminar_id):
     seminar = owned_seminar(seminar_id)
     conn = get_db()
-    form, errors = repository.get_template(conn, seminar_id), {}
+    saved = repository.get_template(conn, seminar_id)
+    form, errors = saved, {}
     if request.method == "POST":
-        form = request.form.to_dict()
+        form = {**request.form.to_dict(), "signature_png": saved["signature_png"]}
+        upload = request.files.get("signature")
         try:
+            # Check the image before saving anything, so a bad file saves nothing.
+            new_signature = (signature_image.prepare_signature(upload.read())
+                             if upload is not None and upload.filename else None)
             repository.save_template(conn, seminar_id, form)
+            if new_signature is not None:
+                repository.save_signature(conn, seminar_id, new_signature)
+            elif request.form.get("remove_signature") == "1":
+                repository.save_signature(conn, seminar_id, "")
         except SertipikoError as exc:
             errors[getattr(exc, "field", None) or "body"] = exc.message
         else:

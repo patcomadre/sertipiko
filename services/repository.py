@@ -211,6 +211,13 @@ def save_template(conn, seminar_id: int, data: dict) -> None:
     conn.commit()
 
 
+def save_signature(conn, seminar_id: int, signature_png: str) -> None:
+    """Store (or, with "", remove) the signature image drawn above the signatory line."""
+    conn.execute("UPDATE certificate_templates SET signature_png = ? WHERE seminar_id = ?",
+                 (signature_png, seminar_id))
+    conn.commit()
+
+
 # =========================================================================
 # Attendees and certificates
 # =========================================================================
@@ -355,7 +362,7 @@ CERTIFICATE_SELECT = """
            a.id AS attendee_id, a.full_name, a.email, a.affiliation, a.attended_minutes,
            s.id AS seminar_id, s.title, s.speaker, s.venue, s.event_date, s.organizer_id,
            u.full_name AS organizer_name, u.organization AS organizer_org,
-           t.heading, t.body, t.signatory_name, t.signatory_title, t.accent_color,
+           t.heading, t.body, t.signatory_name, t.signatory_title, t.accent_color, t.signature_png,
            (SELECT d.status FROM deliveries d WHERE d.certificate_id = c.id
              ORDER BY d.id DESC LIMIT 1) AS delivery_status
       FROM certificates c
@@ -405,6 +412,7 @@ def certificate_render_data(cert: dict, base_url: str) -> dict:
         "body": cert["body"] or DEFAULT_BODY,
         "signatory_name": cert["signatory_name"],
         "signatory_title": cert["signatory_title"],
+        "signature_png": cert.get("signature_png") or "",
         "accent_color": cert["accent_color"] or "#1f4e79",
         "verify_url": f"{base_url.rstrip('/')}/verify/{cert['code']}",
     }
